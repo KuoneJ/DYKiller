@@ -54,6 +54,7 @@ static void DKDownloadSaveAweme(id aweme, UIView *view, NSString *source) {
 // 前置声明：点赞判断与点赞按钮查找（定义在后面），下载按钮点一下要先点赞再保存。
 static BOOL DKDownloadLiked(id aweme, AWEFeedVideoButton *button);
 static AWEFeedVideoButton *DKDownloadLikeButtonForView(UIView *view);
+static void DKDownloadTriggerLike(AWEFeedVideoButton *button, UIView *view);
 // 按钮和文字一起左右平移 offset（定义在后面，拖动手势要用）。
 static void DKDownloadApplyOffset(UIButton *button, CGFloat offset);
 
@@ -86,7 +87,7 @@ static void DKDownloadSetOffsetX(CGFloat offset) {
     // 点一下 = 点赞 + 保存：还没赞就先点赞（已赞就不动，避免点成取消赞），再保存。
     AWEFeedVideoButton *likeButton = DKDownloadLikeButtonForView(sender);
     if (likeButton && !DKDownloadLiked(aweme, likeButton)) {
-        [likeButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+        DKDownloadTriggerLike(likeButton, sender);
     }
     DKDownloadSaveAweme(aweme, sender, @"互动栏·下载按钮");
 }
@@ -291,6 +292,46 @@ static AWEFeedVideoButton *DKDownloadLikeButtonForView(UIView *view) {
     NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
     DKDownloadCollectButtons(walker, buttons);
     return (AWEFeedVideoButton *)buttons.firstObject;
+}
+
+// 点一下点赞：0.7.10 只调 sendActionsForControlEvents 没生效——
+// 抖音的点赞按钮不一定走 UIControl 的 TouchUpInside（之前的点赞自动保存钩 sendAction 也没触发）。
+// 所以先把按钮上所有已注册的 target-action（所有事件）各触发一次；
+// 一个都没找到时，改走双击点赞入口 onPlayer:didDoubleClick:（双击视频就是点赞）。
+static void DKDownloadTriggerLike(AWEFeedVideoButton *button, UIView *view) {
+    if (!button) return;
+    NSMutableSet<NSString *> *called = [NSMutableSet set];
+    for (id target in button.allTargets) {
+        for (UIControlEvents event = 1; event <= (1 << 12); event <<= 1) {
+            NSArray *actions = [button actionsForTarget:target forControlEvent:event];
+            for (NSString *actionName in actions) {
+                NSString *key = [NSString stringWithFormat:@"%@|%@", target, actionName];
+                if ([called containsObject:key]) continue;
+                [called addObject:key];
+                SEL action = NSSelectorFromString(actionName);
+                if ([target respondsToSelector:action]) {
+                    @try {
+                        [button sendAction:action to:target forEvent:nil];
+                    } @catch (__unused NSException *e) {}
+                }
+            }
+        }
+    }
+    // 一个 action 都没找到，说明点赞不是走 UIControl 的，改走双击点赞入口。
+    if (!called.count) {
+        UIViewController *interaction = DKPlayInteractionControllerForView(view);
+        if (interaction && [interaction respondsToSelector:@selector(onPlayer:didDoubleClick:)]) {
+            // player 取响应链上的播放控制器（Merge），event 传 nil。
+            id player = nil;
+            Class mergeClass = NSClassFromString(@"AWEDPlayerViewController_Merge");
+            for (UIResponder *responder = view; responder; responder = responder.nextResponder) {
+                if (mergeClass && [responder isKindOfClass:mergeClass]) { player = responder; break; }
+            }
+            @try {
+                [interaction performSelector:@selector(onPlayer:didDoubleClick:) withObject:player withObject:nil];
+            } @catch (__unused NSException *e) {}
+        }
+    }
 }
 
 %ctor {

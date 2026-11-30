@@ -37,7 +37,6 @@ static void DKAdjustLoad(NSArray<NSString *> **outKeys, NSDictionary<NSString *,
         // 互动按钮
         DKAdjustAdd(list, map, DKKeyInteractionScale, DKAdjustKindScale, 50, 100, 100);
         DKAdjustAdd(list, map, DKKeyAvatarScale, DKAdjustKindScale, 50, 100, 100);
-        DKAdjustAdd(list, map, DKKeyInteractionAvatarGlassScale, DKAdjustKindScale, 50, 150, 100);
         DKAdjustAdd(list, map, DKKeyMusicScale, DKAdjustKindScale, 50, 100, 100);
         DKAdjustAdd(list, map, DKKeyInteractionOffset, DKAdjustKindOffset, 0, 100, 0);
         // 昵称文案

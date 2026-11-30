@@ -128,7 +128,6 @@ static NSString *const DKKeyAvatarAlpha           = @"DYKillerAvatarAlpha";
 static NSString *const DKKeyMusicAlpha            = @"DYKillerMusicAlpha";
 static NSString *const DKKeyInteractionScale      = @"DYKillerInteractionScale";
 static NSString *const DKKeyAvatarScale            = @"DYKillerAvatarScale";
-static NSString *const DKKeyInteractionAvatarGlassScale = @"DYKillerInteractionAvatarGlassScale";
 static NSString *const DKKeyMusicScale             = @"DYKillerMusicScale";
 static NSString *const DKKeyInteractionDisplay    = @"DYKillerInteractionDisplay";
 static NSString *const DKKeyAvatarDisplay         = @"DYKillerAvatarDisplay";

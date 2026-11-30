@@ -80,15 +80,7 @@ static AWESettingItemModel *DKInteractionDisplayItem(NSString *key, NSString *ti
                                                       @"互动液态玻璃", ^{
             DKInteractionAppearanceRefresh();
         });
-        return DKSettingsWithInfo(item, @"点赞、评论、收藏、分享按钮、头像与听音乐图标后各加一层液态玻璃圆盘；关闭为抖音原样。仅 iOS 26 可用，低系统不显示。");
-    });
-
-    DKSettingsRegister(DKKeyInteractionAvatarGlassScale, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeAdjustSlider(DKKeyInteractionAvatarGlassScale, @"头像液态背景大小",
-                                                       @"100% 为默认大小；调小更贴头像，调大光晕更大。", ^(__unused NSInteger value) {
-            DKInteractionAppearanceRefresh();
-        });
-        return DKSettingsWithInfo(item, @"头像后方液态玻璃圆盘的大小。默认比头像每边大 4pt；调小可以让圆盘贴紧头像，调大光晕更大。");
+        return DKSettingsWithInfo(item, @"点赞、评论、收藏、分享按钮与听音乐图标后各加一层液态玻璃圆盘；关闭为抖音原样。仅 iOS 26 可用，低系统不显示。");
     });
 
     DKSettingsRegister(DKKeyAvatarDisplay, ^AWESettingItemModel *{
