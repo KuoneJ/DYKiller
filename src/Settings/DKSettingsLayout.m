@@ -321,6 +321,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                 ]),
                 DKSection(@"液态玻璃", @[
                     DKRow(DKKeyInteractionGlass, @"ic_module_outlined_20"),
+                    DKRow(DKKeyInteractionAvatarGlassScale, @"ic_user_outlined_20"),
                 ]),
             ]),
             DKPage(@"互动按钮更换图标", @"ic_module_outlined_20", @[
@@ -487,7 +488,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"互动按钮栏", @[
             DKRow(DKKeyMediaSaveDownloadButton, @"ic_boxarrowdown_outlined_20"),
-            DKRow(DKKeyMediaSaveLikeAutoSave, @"ic_thumbsup_outlined_20"),
+            DKRow(DKKeyMediaSaveDownloadButtonDraggable, @"ic_switch_outlined"),
         ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyMediaSaveComment, @"ic_comment_outlined_20"),

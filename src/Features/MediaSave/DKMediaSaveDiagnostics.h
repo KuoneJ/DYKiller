@@ -16,7 +16,6 @@ typedef NS_ENUM(NSUInteger, DKMediaSaveEntry) {
     DKMediaSaveEntryChatMenu,
     DKMediaSaveEntryPreview,
     DKMediaSaveEntryDownloadButton,
-    DKMediaSaveEntryLikeAutoSave,
     DKMediaSaveEntryCount
 };
 

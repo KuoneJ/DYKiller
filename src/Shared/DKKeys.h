@@ -128,6 +128,7 @@ static NSString *const DKKeyAvatarAlpha           = @"DYKillerAvatarAlpha";
 static NSString *const DKKeyMusicAlpha            = @"DYKillerMusicAlpha";
 static NSString *const DKKeyInteractionScale      = @"DYKillerInteractionScale";
 static NSString *const DKKeyAvatarScale            = @"DYKillerAvatarScale";
+static NSString *const DKKeyInteractionAvatarGlassScale = @"DYKillerInteractionAvatarGlassScale";
 static NSString *const DKKeyMusicScale             = @"DYKillerMusicScale";
 static NSString *const DKKeyInteractionDisplay    = @"DYKillerInteractionDisplay";
 static NSString *const DKKeyAvatarDisplay         = @"DYKillerAvatarDisplay";
@@ -442,7 +443,8 @@ static NSString *const DKKeyMediaSaveAllImages     = @"DYKillerMediaSaveAllImage
 static NSString *const DKKeyMediaSaveCover         = @"DYKillerMediaSaveCover";
 static NSString *const DKKeyMediaSaveMusic         = @"DYKillerMediaSaveMusic";
 static NSString *const DKKeyMediaSaveDownloadButton = @"DYKillerMediaSaveDownloadButton";
-static NSString *const DKKeyMediaSaveLikeAutoSave   = @"DYKillerMediaSaveLikeAutoSave";
+static NSString *const DKKeyMediaSaveDownloadButtonDraggable = @"DYKillerMediaSaveDownloadButtonDraggable";
+static NSString *const DKKeyMediaSaveDownloadButtonOffsetX = @"DYKillerMediaSaveDownloadButtonOffsetX";
 // 评论长按「保存到相册」改由插件保存图片、实况与视频评论。
 static NSString *const DKKeyMediaSaveComment       = @"DYKillerMediaSaveComment";
 // 评论表情：长按菜单与单击后的表情页增加「保存表情包」。

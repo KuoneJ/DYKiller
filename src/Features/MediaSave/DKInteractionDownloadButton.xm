@@ -1,5 +1,5 @@
-// DKInteractionDownloadButton.xm — 互动栏下载按钮与点赞自动保存：按钮插在分享行之后，
-// 点一下保存当前作品（视频存无水印主源，图文存当前图）；点赞翻成已赞时自动保存一次。
+// DKInteractionDownloadButton.xm — 互动栏下载按钮：按钮插在分享行之后，
+// 点一下 = 点赞 + 保存（视频存无水印主源，图文存当前图）；原生点赞按钮不动。
 
 #import "DKInteractionDownloadButton.h"
 #import "DouyinHeaders.h"
@@ -18,8 +18,6 @@
 // 行高与原生按钮行一致（图标 44 + 间距 4 + 文字 16）。
 static const CGFloat kDKDownloadRowHeight = 64.0;
 static const CGFloat kDKDownloadIconSize = 44.0;
-// 自动保存去重：同作品只自动保存一次，会话内有效。
-static NSMutableSet<NSString *> *gDKDownloadAutoSavedIDs;
 
 #pragma mark - 取当前作品
 
@@ -53,16 +51,65 @@ static void DKDownloadSaveAweme(id aweme, UIView *view, NSString *source) {
     DKMediaSaveRun(items, source, DKPromptSceneForResponder(view));
 }
 
+// 前置声明：点赞判断与点赞按钮查找（定义在后面），下载按钮点一下要先点赞再保存。
+static BOOL DKDownloadLiked(id aweme, AWEFeedVideoButton *button);
+static AWEFeedVideoButton *DKDownloadLikeButtonForView(UIView *view);
+// 按钮和文字一起左右平移 offset（定义在后面，拖动手势要用）。
+static void DKDownloadApplyOffset(UIButton *button, CGFloat offset);
+
+// 拖动下载按钮用的关联对象键。
+static char kDKDownloadPanKey;
+static char kDKDownloadDragStartKey;
+// 左右拖动范围（pt）：向左最多 60，向右最多 10，避免把按钮拖出屏幕。
+static const CGFloat kDKDownloadDragMinX = -60.0;
+static const CGFloat kDKDownloadDragMaxX = 10.0;
+
+// 下载按钮左右拖动的偏移（pt，正数向右），存在偏好里；默认 0。
+static CGFloat DKDownloadOffsetX(void) {
+    return (CGFloat)[NSUserDefaults.standardUserDefaults doubleForKey:DKKeyMediaSaveDownloadButtonOffsetX];
+}
+static void DKDownloadSetOffsetX(CGFloat offset) {
+    [NSUserDefaults.standardUserDefaults setDouble:offset forKey:DKKeyMediaSaveDownloadButtonOffsetX];
+}
+
 #pragma mark - 下载按钮行
 
 @interface DKDownloadButtonTarget : NSObject
 - (void)downloadButtonTapped:(UIButton *)sender;
+- (void)downloadButtonPanned:(UIPanGestureRecognizer *)pan;
 @end
 
 @implementation DKDownloadButtonTarget
 - (void)downloadButtonTapped:(UIButton *)sender {
     DKMediaSaveHit(DKMediaSaveEntryDownloadButton);
-    DKDownloadSaveAweme(DKDownloadAwemeForView(sender), sender, @"互动栏·下载按钮");
+    id aweme = DKDownloadAwemeForView(sender);
+    // 点一下 = 点赞 + 保存：还没赞就先点赞（已赞就不动，避免点成取消赞），再保存。
+    AWEFeedVideoButton *likeButton = DKDownloadLikeButtonForView(sender);
+    if (likeButton && !DKDownloadLiked(aweme, likeButton)) {
+        [likeButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    }
+    DKDownloadSaveAweme(aweme, sender, @"互动栏·下载按钮");
+}
+
+// 左右拖动下载按钮：按钮和文字一起平移，松手就把偏移记下来，下次还在这。
+// 拖动时手势会取消点击，所以拖完不会误触发下载；只点不拖时手势不认，点击正常。
+- (void)downloadButtonPanned:(UIPanGestureRecognizer *)pan {
+    UIButton *button = (UIButton *)pan.view;
+    if (!button) return;
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        objc_setAssociatedObject(button, &kDKDownloadDragStartKey, @(DKDownloadOffsetX()),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSNumber *startNumber = objc_getAssociatedObject(button, &kDKDownloadDragStartKey);
+    CGFloat start = startNumber ? startNumber.doubleValue : 0;
+    CGPoint translation = [pan translationInView:button.superview];
+    CGFloat offset = MAX(kDKDownloadDragMinX, MIN(kDKDownloadDragMaxX, start + translation.x));
+    DKDownloadApplyOffset(button, offset);
+    DKDownloadSetOffsetX(offset);
+    if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled
+        || pan.state == UIGestureRecognizerStateFailed) {
+        objc_setAssociatedObject(button, &kDKDownloadDragStartKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 @end
 
@@ -85,6 +132,38 @@ static UIButton *DKDownloadButtonInRow(UIView *row) {
         if ([subview isKindOfClass:UIButton.class]) return (UIButton *)subview;
     }
     return nil;
+}
+
+static UILabel *DKDownloadLabelInRow(UIView *row) {
+    for (UIView *subview in row.subviews) {
+        if ([subview isKindOfClass:UILabel.class]) return (UILabel *)subview;
+    }
+    return nil;
+}
+
+// 按钮和「下载」文字一起左右平移 offset；玻璃圆盘是按钮的子视图，跟着按钮一起动。
+static void DKDownloadApplyOffset(UIButton *button, CGFloat offset) {
+    if (!button) return;
+    button.transform = CGAffineTransformMakeTranslation(offset, 0);
+    UILabel *label = DKDownloadLabelInRow(button.superview);
+    if (label) label.transform = CGAffineTransformMakeTranslation(offset, 0);
+}
+
+// 开关开着时给下载按钮挂上拖动手势，关掉时摘掉；布局每次都调，开关随时生效。
+static void DKDownloadUpdatePanGesture(UIButton *button) {
+    if (!button) return;
+    UIPanGestureRecognizer *pan = objc_getAssociatedObject(button, &kDKDownloadPanKey);
+    if (DKPrefBool(DKKeyMediaSaveDownloadButtonDraggable)) {
+        if (!pan) {
+            pan = [[UIPanGestureRecognizer alloc] initWithTarget:DKDownloadTarget()
+                                                          action:@selector(downloadButtonPanned:)];
+            [button addGestureRecognizer:pan];
+            objc_setAssociatedObject(button, &kDKDownloadPanKey, pan, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    } else if (pan) {
+        [button removeGestureRecognizer:pan];
+        objc_setAssociatedObject(button, &kDKDownloadPanKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 
 static UIView *DKDownloadBuildRow(void) {
@@ -162,91 +241,68 @@ void DKInteractionDownloadButtonApplyStack(AWEElementStackView *stack) {
         row = DKDownloadBuildRow();
         DKDownloadInsertRow(stack, row);
     }
-    if (@available(iOS 26.0, *)) {
-        UIButton *button = DKDownloadButtonInRow(row);
-        if (button) DKInteractionApplyGlassForCustomButton(button, button.imageView);
+    UIButton *button = DKDownloadButtonInRow(row);
+    if (button) {
+        if (@available(iOS 26.0, *)) DKInteractionApplyGlassForCustomButton(button, button.imageView);
+        DKDownloadUpdatePanGesture(button);
+        DKDownloadApplyOffset(button, DKDownloadOffsetX());
     }
 }
 
-#pragma mark - 点赞自动保存
+#pragma mark - 点赞（下载按钮点一下 = 点赞 + 保存，原生点赞按钮不动）
 
-// 已赞判定：模型 digged 优先，取不到时看爱心图标是不是已赞态。
+// 爱心图片中心像素是不是红色：已赞是红实心爱心，未赞是白描边爱心（中心透明）。
+static BOOL DKDownloadImageCenterIsRed(UIImage *image) {
+    CGImageRef cgImage = image.CGImage;
+    if (!cgImage) return NO;
+    size_t width = CGImageGetWidth(cgImage), height = CGImageGetHeight(cgImage);
+    if (width < 4 || height < 4) return NO;
+    size_t x = width / 2, y = height / 2;
+    unsigned char pixel[4] = {0};
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    if (!space) return NO;
+    CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!context) return NO;
+    CGContextDrawImage(context, CGRectMake(-(CGFloat)x, -(CGFloat)y, (CGFloat)width, (CGFloat)height), cgImage);
+    CGContextRelease(context);
+    return pixel[3] > 100 && pixel[0] > 150 && pixel[0] > pixel[1] + 50 && pixel[0] > pixel[2] + 50;
+}
+
+// 已赞判定：模型 digged、爱心图标名、爱心图片颜色，三者任一成立即为已赞。
+// 图标名可能随抖音改名失效，digged 也可能取不到，图片颜色是最后的兜底。
 static BOOL DKDownloadLiked(id aweme, AWEFeedVideoButton *button) {
     id digged = DKMediaValue(aweme, @"digged");
     if ([digged respondsToSelector:@selector(boolValue)] && [digged boolValue]) return YES;
-    if (button) {
-        DKInteractionIconSlot slot = DKInteractionIconSlotForName(DKMediaValue(button, @"imageNameString"));
-        if (slot == DKInteractionIconLikeAfter) return YES;
-    }
+    if (!button) return NO;
+    DKInteractionIconSlot slot = DKInteractionIconSlotForName(DKMediaValue(button, @"imageNameString"));
+    if (slot == DKInteractionIconLikeAfter) return YES;
+    if (DKDownloadImageCenterIsRed(button.imageView.image)) return YES;
     return NO;
 }
 
-// 点赞动作前记下已赞态，0.3 秒后复查：只有从未赞翻成已赞才保存；用点赞那一刻的作品，
-// 避免 0.3 秒内滑到下一个视频时把新视频误存；同作品会话内只自动保存一次。
-static void DKDownloadWatchLike(UIView *view, AWEFeedVideoButton *button) {
-    if (!DKPrefBool(DKKeyMediaSaveLikeAutoSave)) return;
-    id aweme = DKDownloadAwemeForView(view);
-    if (!aweme) return;
-    BOOL likedBefore = DKDownloadLiked(aweme, button);
-    __weak UIView *weakView = view;
-    __weak AWEFeedVideoButton *weakButton = button;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        UIView *strongView = weakView;
-        if (!strongView || !strongView.window || likedBefore) return;
-        if (!DKDownloadLiked(aweme, weakButton)) return;
-        NSString *itemID = DKMediaValue(aweme, @"itemID");
-        if ([itemID isKindOfClass:NSString.class] && itemID.length) {
-            if (!gDKDownloadAutoSavedIDs) gDKDownloadAutoSavedIDs = [NSMutableSet set];
-            if ([gDKDownloadAutoSavedIDs containsObject:itemID]) return;
-            if (gDKDownloadAutoSavedIDs.count > 200) [gDKDownloadAutoSavedIDs removeAllObjects];
-            [gDKDownloadAutoSavedIDs addObject:itemID];
-        }
-        DKMediaSaveHit(DKMediaSaveEntryLikeAutoSave);
-        DKDownloadSaveAweme(aweme, strongView, @"点赞自动保存");
-    });
+// 从任一视图找到它所在右侧栈里的点赞按钮（第一个按钮）；找不到返回 nil。
+static AWEFeedVideoButton *DKDownloadLikeButtonForView(UIView *view) {
+    if (!view) return nil;
+    Class stackClass = NSClassFromString(@"AWEElementStackView");
+    UIView *walker = view;
+    while (walker && (!stackClass || ![walker isKindOfClass:stackClass])) walker = walker.superview;
+    if (!walker || !DKInteractionIsRightStack((AWEElementStackView *)walker)) return nil;
+    NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
+    DKDownloadCollectButtons(walker, buttons);
+    return (AWEFeedVideoButton *)buttons.firstObject;
 }
-
-%group DKDownloadLikeButtonHooks
-%hook AWEFeedVideoButton
-- (void)sendAction:(SEL)action to:(id)target forEvent:(UIEvent *)event {
-    BOOL like = NO;
-    if (DKPrefBool(DKKeyMediaSaveLikeAutoSave)) {
-        DKInteractionIconSlot slot = DKInteractionIconSlotForName(DKMediaValue(self, @"imageNameString"));
-        like = (slot == DKInteractionIconLikeBefore || slot == DKInteractionIconLikeAfter)
-            && DKPlayInteractionControllerForView(self) != nil;
-    }
-    if (like) DKDownloadWatchLike(self, self);
-    %orig;
-}
-%end
-%end
-
-%group DKDownloadDoubleTapHooks
-%hook AWEPlayInteractionViewController
-- (void)onPlayer:(id)player didDoubleClick:(id)event {
-    if (DKPrefBool(DKKeyMediaSaveLikeAutoSave)) DKDownloadWatchLike(self.view, nil);
-    %orig;
-}
-%end
-%end
 
 %ctor {
     DKSettingsRegister(DKKeyMediaSaveDownloadButton, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyMediaSaveDownloadButton, @"下载按钮",
-                            @"在右侧互动按钮栏（分享按钮下方）加一个下载按钮，点一下保存当前作品：视频存无水印主源，图文存当前图。");
+                            @"在右侧互动按钮栏（分享按钮下方）加一个下载按钮，点一下 = 点赞 + 保存：视频存无水印主源，图文存当前图；已经赞过的不重复点赞。原生点赞按钮不动。");
     });
-    DKSettingsRegister(DKKeyMediaSaveLikeAutoSave, ^AWESettingItemModel *{
-        return DKMakeSwitch(DKKeyMediaSaveLikeAutoSave, @"点赞自动保存",
-                            @"点赞（点爱心或双击视频）后自动保存当前视频，同作品只自动保存一次；取消点赞不保存。");
+    DKSettingsRegister(DKKeyMediaSaveDownloadButtonDraggable, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyMediaSaveDownloadButtonDraggable, @"拖动下载按钮",
+                            @"打开后可以左右拖动下载按钮，调到和原生按钮对齐的位置；松手就记住，下次还在这。");
     });
 
-    Class button = NSClassFromString(@"AWEFeedVideoButton");
-    BOOL likeInstalled = DKMediaMethod(button, @selector(sendAction:to:forEvent:), "v:@@");
-    if (likeInstalled) %init(DKDownloadLikeButtonHooks);
-    Class interaction = NSClassFromString(@"AWEPlayInteractionViewController");
-    BOOL tapInstalled = DKMediaMethod(interaction, @selector(onPlayer:didDoubleClick:), "v@@");
-    if (tapInstalled) %init(DKDownloadDoubleTapHooks);
-    DKMediaSaveInstalled(DKMediaSaveEntryLikeAutoSave, likeInstalled || tapInstalled);
     // 下载按钮行由 DKInteractionAppearanceApplyStack 直接调用，随编译进包，无需方法挂钩。
     DKMediaSaveInstalled(DKMediaSaveEntryDownloadButton, YES);
 }

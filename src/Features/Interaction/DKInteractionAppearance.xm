@@ -334,8 +334,10 @@ static void DKInteractionApplyGlassAvatar(AWEPlayInteractionUserProfileContainer
     UIView *picture = DKInteractionAvatarPictureView(avatar);
     UIView *anchor = DKInteractionLargestImageInView(picture) ?: picture;
     if (!anchor) anchor = DKInteractionAvatarImage(avatar);
+    // 圆盘比头像每边大的量可以自己调：默认 4pt，调小更贴头像，调大光晕更大。
+    CGFloat padding = kDKInteractionGlassRoundPadding * DKInteractionScale(DKKeyInteractionAvatarGlassScale);
     DKInteractionApplyGlassDisc(avatar, anchor, avatar,
-                                DKKeyAvatarDisplay, kDKInteractionGlassRoundPadding);
+                                DKKeyAvatarDisplay, padding);
     DKInteractionApplyGlassFollow(avatar);
 }
 
@@ -614,7 +616,8 @@ static CGFloat DKInteractionRowContentBottom(UIView *row) {
 static CGFloat DKInteractionGlassShift(AWEElementStackView *stack) {
     if (!DKInteractionGlassEnabled()) return 0;
     CGFloat extent = MAX(kDKInteractionGlassPadding * DKInteractionScale(DKKeyInteractionScale),
-                         MAX(kDKInteractionGlassRoundPadding * DKInteractionScale(DKKeyAvatarScale),
+                         MAX(kDKInteractionGlassRoundPadding * DKInteractionScale(DKKeyInteractionAvatarGlassScale)
+                                 * DKInteractionScale(DKKeyAvatarScale),
                              kDKInteractionGlassRoundPadding * DKInteractionScale(DKKeyMusicScale)));
     if (extent <= 0) return 0;
     CGFloat screenWidth = UIScreen.mainScreen.bounds.size.width;
