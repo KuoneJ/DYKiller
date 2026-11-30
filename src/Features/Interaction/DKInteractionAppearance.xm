@@ -315,27 +315,49 @@ static UIView *DKInteractionAvatarPictureView(AWEPlayInteractionUserProfileConta
 
 static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainerView *avatar) API_AVAILABLE(ios(26.0));
 
+// 图片框里的照片（最大的图）。图片框本身比照片大一圈，锚到它圆盘会成大气泡。
+static UIImageView *DKInteractionLargestImageInView(UIView *root) {
+    if (!root) return nil;
+    NSMutableArray<UIView *> *images = [NSMutableArray array];
+    DKInteractionCollectViews(root, @"UIImageView", images);
+    UIImageView *largest = nil;
+    CGFloat largestArea = 0;
+    for (UIImageView *image in images) {
+        CGFloat area = CGRectGetWidth(image.bounds) * CGRectGetHeight(image.bounds);
+        if (area > largestArea) { largestArea = area; largest = image; }
+    }
+    return largest;
+}
+
 static void DKInteractionApplyGlassAvatar(AWEPlayInteractionUserProfileContainerView *avatar) API_AVAILABLE(ios(26.0)) {
     if (!avatar) return;
     UIView *picture = DKInteractionAvatarPictureView(avatar);
-    if (picture) {
-        DKInteractionApplyGlassDisc(avatar, picture, avatar,
-                                    DKKeyAvatarDisplay, kDKInteractionGlassRoundPadding);
-    } else {
-        DKInteractionApplyGlassDisc(avatar, DKInteractionAvatarImage(avatar), avatar,
-                                    DKKeyAvatarDisplay, kDKInteractionGlassRoundPadding);
-    }
+    UIView *anchor = DKInteractionLargestImageInView(picture) ?: picture;
+    if (!anchor) anchor = DKInteractionAvatarImage(avatar);
+    DKInteractionApplyGlassDisc(avatar, anchor, avatar,
+                                DKKeyAvatarDisplay, kDKInteractionGlassRoundPadding);
     DKInteractionApplyGlassFollow(avatar);
 }
 
 // 关注按钮本身改成液态：不是在加号后面加圆盘，而是把红色底清掉，按钮里垫一层玻璃，
-// 白加号留在玻璃上面。红色可能是底色、背景图或图里的红圆，都处理；原样只记一次，关玻璃时还原。
+// 白加号留在玻璃上面。红色可能在按钮底色、背景图、图里的红圆，也可能在小标本身或
+// 一层圆底视图上，都清掉；原样只记一次，关玻璃时还原。
+// 抖音会在小标自己的布局里重设红色底，所以除了整栈布局时跑一遍，还要在小标布局后补跑一次。
 static char kDKInteractionFollowBackgroundColorKey;
 static char kDKInteractionFollowBackgroundImageKey;
 static char kDKInteractionFollowButtonImageKey;
 static char kDKInteractionFollowHiddenViewsKey;
 static char kDKInteractionFollowImageCheckKey;
 static char kDKInteractionFollowImageResultKey;
+static char kDKInteractionFollowRedBackgroundsKey;
+
+// 颜色是不是不透明红。
+static BOOL DKInteractionColorIsRed(UIColor *color) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return NO;
+    return a > 0.5 && r > 0.6 && r > g + 0.2 && r > b + 0.2;
+}
 
 // 图片对角线 20% 处取样：红圆的边缘区是红色，加号只在中心；模板图取样为黑，不会误判。
 static BOOL DKInteractionImageHasRed(UIImage *image) {
@@ -379,11 +401,15 @@ static UIImage *DKInteractionFollowPlusImage(void) {
     return plus;
 }
 
-// 关注小标里的按钮；没有按钮时用小标视图本身。
-static UIView *DKInteractionFollowTarget(AWEPlayInteractionUserProfileContainerView *avatar) {
+// 关注小标视图。
+static UIView *DKInteractionFollowPrompt(AWEPlayInteractionUserProfileContainerView *avatar) {
     NSMutableArray<UIView *> *prompts = [NSMutableArray array];
     DKInteractionCollectViews(avatar, @"AWEPlayInteractionFollowPromptView", prompts);
-    UIView *prompt = prompts.firstObject;
+    return prompts.firstObject;
+}
+
+// 关注小标里的按钮；没有按钮时用小标视图本身。
+static UIView *DKInteractionFollowTarget(UIView *prompt) {
     if (!prompt) return nil;
     NSMutableArray<UIView *> *buttons = [NSMutableArray array];
     DKInteractionCollectViews(prompt, @"UIButton", buttons);
@@ -396,37 +422,51 @@ static UIView *DKInteractionFollowTarget(AWEPlayInteractionUserProfileContainerV
     return largest ?: prompt;
 }
 
-static void DKInteractionRestoreFollowTarget(UIView *target) {
-    if (!target) return;
-    DKGlassFlexView *glass = objc_getAssociatedObject(target, &kDKInteractionGlassFollowKey);
-    if (glass) [glass removeFromSuperview];
-    objc_setAssociatedObject(target, &kDKInteractionGlassFollowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    id color = objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey);
-    if (color) target.backgroundColor = (color == [NSNull null]) ? nil : (UIColor *)color;
-    objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if ([target isKindOfClass:UIButton.class]) {
-        UIButton *button = (UIButton *)target;
-        id bgImage = objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey);
-        if (bgImage) [button setBackgroundImage:(bgImage == [NSNull null]) ? nil : (UIImage *)bgImage forState:UIControlStateNormal];
-        objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        id image = objc_getAssociatedObject(target, &kDKInteractionFollowButtonImageKey);
-        if (image) [button setImage:(image == [NSNull null]) ? nil : (UIImage *)image forState:UIControlStateNormal];
-        objc_setAssociatedObject(target, &kDKInteractionFollowButtonImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+static void DKInteractionRestoreFollow(UIView *prompt) {
+    if (!prompt) return;
+    UIView *target = DKInteractionFollowTarget(prompt);
+    if (target) {
+        DKGlassFlexView *glass = objc_getAssociatedObject(target, &kDKInteractionGlassFollowKey);
+        if (glass) [glass removeFromSuperview];
+        objc_setAssociatedObject(target, &kDKInteractionGlassFollowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        id color = objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey);
+        if (color) target.backgroundColor = (color == [NSNull null]) ? nil : (UIColor *)color;
+        objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if ([target isKindOfClass:UIButton.class]) {
+            UIButton *button = (UIButton *)target;
+            id bgImage = objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey);
+            if (bgImage) [button setBackgroundImage:(bgImage == [NSNull null]) ? nil : (UIImage *)bgImage forState:UIControlStateNormal];
+            objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            id image = objc_getAssociatedObject(target, &kDKInteractionFollowButtonImageKey);
+            if (image) [button setImage:(image == [NSNull null]) ? nil : (UIImage *)image forState:UIControlStateNormal];
+            objc_setAssociatedObject(target, &kDKInteractionFollowButtonImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NSArray<UIView *> *hidden = objc_getAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey);
+        for (UIView *view in hidden) view.hidden = NO;
+        objc_setAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(target, &kDKInteractionGlassClearKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(target, &kDKInteractionGlassStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    NSArray<UIView *> *hidden = objc_getAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey);
-    for (UIView *view in hidden) view.hidden = NO;
-    objc_setAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(target, &kDKInteractionGlassClearKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(target, &kDKInteractionGlassStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // 小标子树里其它被清掉的红色底一起还原。
+    NSMutableDictionary<NSValue *, UIColor *> *saved =
+        objc_getAssociatedObject(prompt, &kDKInteractionFollowRedBackgroundsKey);
+    if (saved) {
+        for (NSValue *key in saved) {
+            UIView *view = (UIView *)key.nonretainedObjectValue;
+            if (view) view.backgroundColor = saved[key];
+        }
+        objc_setAssociatedObject(prompt, &kDKInteractionFollowRedBackgroundsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 
-static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainerView *avatar) API_AVAILABLE(ios(26.0)) {
-    if (!avatar) return;
-    UIView *target = DKInteractionFollowTarget(avatar);
+// 对一个小标做关注按钮液态化。整栈布局和小标自己布局后都会跑，幂等。
+static void DKInteractionApplyGlassFollowPrompt(UIView *prompt) API_AVAILABLE(ios(26.0)) {
+    if (!prompt) return;
+    UIView *target = DKInteractionFollowTarget(prompt);
     if (!target) return;
     if (!DKInteractionGlassEnabled()
         || DKPrefDisplayMode(DKKeyAvatarDisplay) != DKDisplayModeShow) {
-        DKInteractionRestoreFollowTarget(target);
+        DKInteractionRestoreFollow(prompt);
         return;
     }
     if (CGRectGetWidth(target.bounds) < 8.0 || CGRectGetHeight(target.bounds) < 8.0) return;
@@ -452,6 +492,22 @@ static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainer
             }
             [button setImage:DKInteractionFollowPlusImage() forState:UIControlStateNormal];
         }
+    }
+    // 小标子树里其它带红色底的视图也清掉（跳过目标本身，它的原样上面已记；原样只记第一次）。
+    NSMutableDictionary<NSValue *, UIColor *> *saved =
+        objc_getAssociatedObject(prompt, &kDKInteractionFollowRedBackgroundsKey);
+    if (!saved) {
+        saved = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(prompt, &kDKInteractionFollowRedBackgroundsKey, saved, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSMutableArray<UIView *> *views = [NSMutableArray array];
+    DKInteractionCollectViews(prompt, @"UIView", views);
+    for (UIView *view in views) {
+        if (view == target) continue;
+        if (!DKInteractionColorIsRed(view.backgroundColor)) continue;
+        NSValue *key = [NSValue valueWithNonretainedObject:view];
+        if (!saved[key]) saved[key] = view.backgroundColor;
+        view.backgroundColor = UIColor.clearColor;
     }
     // 其余带红圆的图片视图藏掉（按钮本身的图已在上面处理，不重复藏）；不再红的放出来。
     NSMutableArray<UIView *> *images = [NSMutableArray array];
@@ -496,6 +552,11 @@ static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainer
         objc_setAssociatedObject(target, &kDKInteractionGlassStyleKey, @(UIUserInterfaceStyleLight),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+}
+
+static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainerView *avatar) API_AVAILABLE(ios(26.0)) {
+    if (!avatar) return;
+    DKInteractionApplyGlassFollowPrompt(DKInteractionFollowPrompt(avatar));
 }
 
 // 听音乐：圆盘挂在唱片按钮后方。
@@ -714,6 +775,17 @@ NSString *DKInteractionAppearanceStatus(void) {
     UIView *hit = %orig(point, event);
     if (hit && DKInteractionStackClaimsPoint(self, point, event)) return nil;
     return hit;
+}
+
+%end
+
+// 关注小标：抖音会在它自己的布局里重设红色底，整栈布局跑完之后还可能再盖回来，
+// 所以在小标布局后也补跑一次关注按钮液态化（幂等）。
+%hook AWEPlayInteractionFollowPromptView
+
+- (void)layoutSubviews {
+    %orig;
+    if (@available(iOS 26.0, *)) DKInteractionApplyGlassFollowPrompt(self);
 }
 
 %end
