@@ -18,6 +18,9 @@ static NSHashTable<AWEElementStackView *> *gDKInteractionStacks;
 static char kDKInteractionGlassKey;
 static char kDKInteractionGlassClearKey;
 static char kDKInteractionGlassStyleKey;
+// 补挂重试：已补挂次数与是否已有一次补挂在等。
+static char kDKInteractionGlassRetryKey;
+static char kDKInteractionGlassRetryPendingKey;
 
 #pragma mark - 取值
 
@@ -129,9 +132,16 @@ static UIImageView *DKInteractionButtonImage(AWEFeedVideoButton *button) {
     if ([image isKindOfClass:UIImageView.class]) return image;
     image = DKInteractionValue(button, @"aweImageView");
     if ([image isKindOfClass:UIImageView.class]) return image;
+    // 点赞按钮里除了图标还可能有动画用的占位图：取面积最大的那张，避开零尺寸占位。
     NSMutableArray<UIView *> *images = [NSMutableArray array];
     DKInteractionCollectViews(button, @"UIImageView", images);
-    return (UIImageView *)images.firstObject;
+    UIImageView *largest = nil;
+    CGFloat largestArea = 0;
+    for (UIImageView *candidate in images) {
+        CGFloat area = CGRectGetWidth(candidate.bounds) * CGRectGetHeight(candidate.bounds);
+        if (area > largestArea) { largestArea = area; largest = candidate; }
+    }
+    return largest;
 }
 
 static UILabel *DKInteractionButtonLabel(AWEFeedVideoButton *button) {
@@ -185,6 +195,31 @@ static void DKInteractionRemoveGlass(UIView *owner) {
     objc_setAssociatedObject(owner, &kDKInteractionGlassStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+// 锚视图还没排好（宽高 < 8pt）通常只是图标异步加载中的一瞬间：先保留已有圆盘，
+// 0.3 秒后对整栈补跑一次布局；最多补 3 次，仍无效再摘掉。同一 owner 同时只排一发补挂。
+static void DKInteractionScheduleGlassRetry(UIView *owner) {
+    if (!owner) return;
+    NSNumber *pending = objc_getAssociatedObject(owner, &kDKInteractionGlassRetryPendingKey);
+    if (pending && pending.boolValue) return;
+    NSNumber *countNum = objc_getAssociatedObject(owner, &kDKInteractionGlassRetryKey);
+    NSInteger count = countNum ? countNum.integerValue : 0;
+    if (count >= 3) {
+        objc_setAssociatedObject(owner, &kDKInteractionGlassRetryKey, @(0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        DKInteractionRemoveGlass(owner);
+        return;
+    }
+    objc_setAssociatedObject(owner, &kDKInteractionGlassRetryKey, @(count + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(owner, &kDKInteractionGlassRetryPendingKey, @(YES), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        objc_setAssociatedObject(owner, &kDKInteractionGlassRetryPendingKey, @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!owner.window) return;
+        Class stackClass = NSClassFromString(@"AWEElementStackView");
+        UIView *view = owner;
+        while (view && (!stackClass || ![view isKindOfClass:stackClass])) view = view.superview;
+        if (view) DKInteractionAppearanceApplyStack((AWEElementStackView *)view);
+    });
+}
+
 // 在锚视图正后方挂一层液态玻璃圆盘：圆盘不参与触摸，触摸由 flexSource 接收并驱动动效。
 // 尺寸在布局后才有效，effect 必须在 frame 非零后才写入，否则系统不建材质层。
 static void DKInteractionApplyGlassDisc(UIView *owner, UIView *anchorView, UIView *flexSource,
@@ -201,7 +236,7 @@ static void DKInteractionApplyGlassDisc(UIView *owner, UIView *anchorView, UIVie
     }
     CGRect anchorFrame = anchorView.frame;
     if (CGRectGetWidth(anchorFrame) < 8.0 || CGRectGetHeight(anchorFrame) < 8.0) {
-        DKInteractionRemoveGlass(owner);
+        DKInteractionScheduleGlassRetry(owner);
         return;
     }
     CGFloat side = MAX(CGRectGetWidth(anchorFrame), CGRectGetHeight(anchorFrame)) + 2 * padding;
@@ -239,6 +274,8 @@ static void DKInteractionApplyGlassDisc(UIView *owner, UIView *anchorView, UIVie
         objc_setAssociatedObject(owner, &kDKInteractionGlassStyleKey, @(style),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    // 挂上一次就把补挂计数清零，下次再遇到一瞬间没排好时重新补。
+    objc_setAssociatedObject(owner, &kDKInteractionGlassRetryKey, @(0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 // 互动按钮：圆盘挂在图标后方。
