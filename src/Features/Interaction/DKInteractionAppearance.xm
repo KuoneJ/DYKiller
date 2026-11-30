@@ -328,65 +328,161 @@ static void DKInteractionApplyGlassAvatar(AWEPlayInteractionUserProfileContainer
     DKInteractionApplyGlassFollow(avatar);
 }
 
-// 关注加号：圆盘挂在关注小标后方。小标本体通常是里面的按钮/图片，找不到时用整个小标视图。
-static UIView *DKInteractionFollowBadge(AWEPlayInteractionUserProfileContainerView *avatar) {
+// 关注按钮本身改成液态：不是在加号后面加圆盘，而是把红色底清掉，按钮里垫一层玻璃，
+// 白加号留在玻璃上面。红色可能是底色、背景图或图里的红圆，都处理；原样只记一次，关玻璃时还原。
+static char kDKInteractionFollowBackgroundColorKey;
+static char kDKInteractionFollowBackgroundImageKey;
+static char kDKInteractionFollowButtonImageKey;
+static char kDKInteractionFollowHiddenViewsKey;
+static char kDKInteractionFollowImageCheckKey;
+static char kDKInteractionFollowImageResultKey;
+
+// 图片对角线 20% 处取样：红圆的边缘区是红色，加号只在中心；模板图取样为黑，不会误判。
+static BOOL DKInteractionImageHasRed(UIImage *image) {
+    CGImageRef cgImage = image.CGImage;
+    if (!cgImage) return NO;
+    size_t width = CGImageGetWidth(cgImage), height = CGImageGetHeight(cgImage);
+    if (width < 4 || height < 4) return NO;
+    size_t x = width / 5, y = height / 5;
+    unsigned char pixel[4] = {0};
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    if (!space) return NO;
+    CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!context) return NO;
+    CGContextDrawImage(context, CGRectMake(-(CGFloat)x, -(CGFloat)y, (CGFloat)width, (CGFloat)height), cgImage);
+    CGContextRelease(context);
+    return pixel[3] > 100 && pixel[0] > 150 && pixel[0] > pixel[1] + 50 && pixel[0] > pixel[2] + 50;
+}
+
+// 同一张图只取样一次。
+static BOOL DKInteractionImageViewHasRed(UIImageView *imageView) {
+    UIImage *image = imageView.image;
+    if (!image) return NO;
+    id lastImage = objc_getAssociatedObject(imageView, &kDKInteractionFollowImageCheckKey);
+    NSNumber *lastResult = objc_getAssociatedObject(imageView, &kDKInteractionFollowImageResultKey);
+    if (lastImage == image && lastResult) return lastResult.boolValue;
+    BOOL result = DKInteractionImageHasRed(image);
+    objc_setAssociatedObject(imageView, &kDKInteractionFollowImageCheckKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(imageView, &kDKInteractionFollowImageResultKey, @(result), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return result;
+}
+
+static UIImage *DKInteractionFollowPlusImage(void) {
+    static UIImage *plus;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:12
+                                                                                             weight:UIImageSymbolWeightSemibold];
+        plus = [[UIImage systemImageNamed:@"plus" withConfiguration:config] imageWithTintColor:UIColor.whiteColor];
+    });
+    return plus;
+}
+
+// 关注小标里的按钮；没有按钮时用小标视图本身。
+static UIView *DKInteractionFollowTarget(AWEPlayInteractionUserProfileContainerView *avatar) {
     NSMutableArray<UIView *> *prompts = [NSMutableArray array];
     DKInteractionCollectViews(avatar, @"AWEPlayInteractionFollowPromptView", prompts);
     UIView *prompt = prompts.firstObject;
     if (!prompt) return nil;
-    NSMutableArray<UIView *> *candidates = [NSMutableArray array];
-    DKInteractionCollectViews(prompt, @"UIButton", candidates);
-    DKInteractionCollectViews(prompt, @"UIImageView", candidates);
+    NSMutableArray<UIView *> *buttons = [NSMutableArray array];
+    DKInteractionCollectViews(prompt, @"UIButton", buttons);
     UIView *largest = nil;
     CGFloat largestArea = 0;
-    for (UIView *candidate in candidates) {
-        CGFloat area = CGRectGetWidth(candidate.bounds) * CGRectGetHeight(candidate.bounds);
-        if (area > largestArea) { largestArea = area; largest = candidate; }
+    for (UIView *button in buttons) {
+        CGFloat area = CGRectGetWidth(button.bounds) * CGRectGetHeight(button.bounds);
+        if (area > largestArea) { largestArea = area; largest = button; }
     }
     return largest ?: prompt;
 }
 
-static void DKInteractionRemoveGlassFollow(UIView *owner) {
-    DKGlassFlexView *glass = objc_getAssociatedObject(owner, &kDKInteractionGlassFollowKey);
-    if (!glass) return;
-    [glass removeFromSuperview];
-    objc_setAssociatedObject(owner, &kDKInteractionGlassFollowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+static void DKInteractionRestoreFollowTarget(UIView *target) {
+    if (!target) return;
+    DKGlassFlexView *glass = objc_getAssociatedObject(target, &kDKInteractionGlassFollowKey);
+    if (glass) [glass removeFromSuperview];
+    objc_setAssociatedObject(target, &kDKInteractionGlassFollowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id color = objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey);
+    if (color) target.backgroundColor = (color == [NSNull null]) ? nil : (UIColor *)color;
+    objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([target isKindOfClass:UIButton.class]) {
+        UIButton *button = (UIButton *)target;
+        id bgImage = objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey);
+        if (bgImage) [button setBackgroundImage:(bgImage == [NSNull null]) ? nil : (UIImage *)bgImage forState:UIControlStateNormal];
+        objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        id image = objc_getAssociatedObject(target, &kDKInteractionFollowButtonImageKey);
+        if (image) [button setImage:(image == [NSNull null]) ? nil : (UIImage *)image forState:UIControlStateNormal];
+        objc_setAssociatedObject(target, &kDKInteractionFollowButtonImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSArray<UIView *> *hidden = objc_getAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey);
+    for (UIView *view in hidden) view.hidden = NO;
+    objc_setAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(target, &kDKInteractionGlassClearKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(target, &kDKInteractionGlassStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
-// 关注加号的玻璃存在头像容器上（与头像圆盘不同的 key），小标消失（已关注）时把圆盘一起摘掉。
-// 小标是布局排出来的，尺寸没排好时跳过这一轮，下次布局再挂，不走补挂重试。
 static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainerView *avatar) API_AVAILABLE(ios(26.0)) {
     if (!avatar) return;
+    UIView *target = DKInteractionFollowTarget(avatar);
+    if (!target) return;
     if (!DKInteractionGlassEnabled()
         || DKPrefDisplayMode(DKKeyAvatarDisplay) != DKDisplayModeShow) {
-        DKInteractionRemoveGlassFollow(avatar);
+        DKInteractionRestoreFollowTarget(target);
         return;
     }
-    UIView *badge = DKInteractionFollowBadge(avatar);
-    if (!badge || !badge.superview) { DKInteractionRemoveGlassFollow(avatar); return; }
-    CGRect anchorFrame = badge.frame;
-    if (CGRectGetWidth(anchorFrame) < 8.0 || CGRectGetHeight(anchorFrame) < 8.0) return;
-    CGFloat side = MAX(CGRectGetWidth(anchorFrame), CGRectGetHeight(anchorFrame)) + 2 * kDKInteractionGlassRoundPadding;
-    CGRect frame = CGRectMake(CGRectGetMidX(anchorFrame) - side / 2.0,
-                              CGRectGetMidY(anchorFrame) - side / 2.0,
-                              side, side);
-    DKGlassFlexView *glass = objc_getAssociatedObject(avatar, &kDKInteractionGlassFollowKey);
+    if (CGRectGetWidth(target.bounds) < 8.0 || CGRectGetHeight(target.bounds) < 8.0) return;
+    // 记原样（只记一次）。
+    if (!objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey)) {
+        objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundColorKey,
+                                 target.backgroundColor ?: [NSNull null], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    target.backgroundColor = UIColor.clearColor;
+    UIButton *button = [target isKindOfClass:UIButton.class] ? (UIButton *)target : nil;
+    if (button) {
+        if (!objc_getAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey)) {
+            UIImage *bg = [button backgroundImageForState:UIControlStateNormal];
+            objc_setAssociatedObject(target, &kDKInteractionFollowBackgroundImageKey,
+                                     bg ?: [NSNull null], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        [button setBackgroundImage:nil forState:UIControlStateNormal];
+        // 按钮本身的图带红圆时换成白加号。
+        if (button.imageView.image && DKInteractionImageViewHasRed(button.imageView)) {
+            if (!objc_getAssociatedObject(target, &kDKInteractionFollowButtonImageKey)) {
+                objc_setAssociatedObject(target, &kDKInteractionFollowButtonImageKey,
+                                         button.imageView.image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            [button setImage:DKInteractionFollowPlusImage() forState:UIControlStateNormal];
+        }
+    }
+    // 其余带红圆的图片视图藏掉（按钮本身的图已在上面处理，不重复藏）；不再红的放出来。
+    NSMutableArray<UIView *> *images = [NSMutableArray array];
+    DKInteractionCollectViews(target, @"UIImageView", images);
+    NSMutableArray<UIView *> *hidden = [NSMutableArray array];
+    for (UIImageView *imageView in images) {
+        if (button && imageView == button.imageView) continue;
+        if (DKInteractionImageViewHasRed(imageView)) {
+            imageView.hidden = YES;
+            [hidden addObject:imageView];
+        }
+    }
+    NSArray<UIView *> *previouslyHidden = objc_getAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey);
+    for (UIView *view in previouslyHidden) if (![hidden containsObject:view]) view.hidden = NO;
+    objc_setAssociatedObject(target, &kDKInteractionFollowHiddenViewsKey, [hidden copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // 玻璃垫在目标里最底层，加号在上面；玻璃不参与触摸，点按仍落在按钮上。
+    DKGlassFlexView *glass = objc_getAssociatedObject(target, &kDKInteractionGlassFollowKey);
     if (!glass) {
         glass = [[DKGlassFlexView alloc] initWithEffect:nil];
         glass.userInteractionEnabled = NO;
         glass.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
-        glass.flexSourceView = badge;
-        objc_setAssociatedObject(avatar, &kDKInteractionGlassFollowKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        glass.flexSourceView = target;
+        objc_setAssociatedObject(target, &kDKInteractionGlassFollowKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (!CGRectEqualToRect(glass.frame, frame)) glass.frame = frame;
-    UIView *host = badge.superview;
-    if (glass.superview != host
-        || [host.subviews indexOfObject:glass] > [host.subviews indexOfObject:badge]) {
-        [host insertSubview:glass belowSubview:badge];
+    if (!CGRectEqualToRect(glass.frame, target.bounds)) glass.frame = target.bounds;
+    if (glass.superview != target || [target.subviews indexOfObject:glass] != 0) {
+        [target insertSubview:glass atIndex:0];
     }
     BOOL clear = DKInteractionGlassUsesClear();
-    NSNumber *appliedClear = objc_getAssociatedObject(avatar, &kDKInteractionGlassClearKey);
-    NSNumber *appliedStyle = objc_getAssociatedObject(avatar, &kDKInteractionGlassStyleKey);
+    NSNumber *appliedClear = objc_getAssociatedObject(target, &kDKInteractionGlassClearKey);
+    NSNumber *appliedStyle = objc_getAssociatedObject(target, &kDKInteractionGlassStyleKey);
     if (!glass.effect || !appliedClear || appliedClear.boolValue != clear
         || !appliedStyle || appliedStyle.integerValue != UIUserInterfaceStyleLight) {
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
@@ -395,9 +491,9 @@ static void DKInteractionApplyGlassFollow(AWEPlayInteractionUserProfileContainer
         effect.interactive = YES;
         glass.effect = effect;
         glass.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
-        objc_setAssociatedObject(avatar, &kDKInteractionGlassClearKey, @(clear),
+        objc_setAssociatedObject(target, &kDKInteractionGlassClearKey, @(clear),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(avatar, &kDKInteractionGlassStyleKey, @(UIUserInterfaceStyleLight),
+        objc_setAssociatedObject(target, &kDKInteractionGlassStyleKey, @(UIUserInterfaceStyleLight),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
