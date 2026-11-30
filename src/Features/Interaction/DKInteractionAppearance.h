@@ -14,6 +14,13 @@ extern "C" {
 /// 右侧互动栈布局后应用外观；不是右侧栈时直接返回。由元素栈的统一布局入口调用。
 void DKInteractionAppearanceApplyStack(AWEElementStackView *stack);
 
+/// 是不是右侧互动栈（播放交互控制器名下、含头像/听音乐或至少两个互动按钮且非左侧锚点栈）。
+/// 下载按钮等互动栏功能复用同一判定。
+BOOL DKInteractionIsRightStack(AWEElementStackView *stack);
+
+/// 给自定义按钮挂与互动按钮相同的玻璃圆盘；行本身的显隐由调用方控制。
+void DKInteractionApplyGlassForCustomButton(UIView *owner, UIView *anchorView);
+
 /// 右侧栈的行是否因显示方式为「移除」而收拢：行内是互动按钮、头像或听音乐组件且对应项为移除。
 BOOL DKInteractionRowRemoved(UIView *row);
 

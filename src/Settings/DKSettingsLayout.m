@@ -485,6 +485,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyMediaSaveCover, @"ic_image_outlined"),
             DKRow(DKKeyMediaSaveMusic, @"ic_quaver_outlined_20"),
         ]),
+        DKSection(@"互动按钮栏", @[
+            DKRow(DKKeyMediaSaveDownloadButton, @"ic_boxarrowdown_outlined_20"),
+            DKRow(DKKeyMediaSaveLikeAutoSave, @"ic_thumbsup_outlined_20"),
+        ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyMediaSaveComment, @"ic_comment_outlined_20"),
             DKRow(DKKeyMediaSaveCommentSticker, @"ic_emoji_outlined_20"),
