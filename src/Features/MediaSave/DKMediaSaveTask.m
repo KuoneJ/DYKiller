@@ -16,6 +16,9 @@ __attribute__((constructor)) static void DKMediaSaveRegisterHaptic(void) {
     DKSettingsRegister(DKKeyMediaSaveHaptic, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyMediaSaveHaptic, @"保存完成震动", @"媒体保存成功完成时轻震一下；失败或取消时不震。");
     });
+    DKSettingsRegister(DKKeyMediaSaveHideProgress, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyMediaSaveHideProgress, @"隐藏进度条", @"保存时不显示下载进度条；保存完成仍会提示结果。隐藏后保存中途无法点取消。");
+    });
 }
 
 static NSString *const DKImageAccept = @"image/heic,image/heif,image/webp,image/jpeg,image/*;q=0.8,*/*;q=0.5";
@@ -89,10 +92,13 @@ static NSString *DKFileSize(NSURL *file) {
 
     __weak typeof(self) weakSelf = self;
     self.hud = [[DKMediaSaveHUD alloc] initWithScene:self.scene windowScene:self.windowScene onCancel:^{ [weakSelf cancel]; }];
-    [self.hud showProgress:[self progressTitle] fraction:[self progressFraction]];
-    self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
-        [weakSelf.hud updateProgress:[weakSelf progressTitle] fraction:[weakSelf progressFraction]];
-    }];
+    // 进度条可以隐藏：打开「隐藏进度条」后不显示下载进度，保存完成仍提示结果；隐藏后保存中途无法点取消。
+    if (!DKPrefBool(DKKeyMediaSaveHideProgress)) {
+        [self.hud showProgress:[self progressTitle] fraction:[self progressFraction]];
+        self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
+            [weakSelf.hud updateProgress:[weakSelf progressTitle] fraction:[weakSelf progressFraction]];
+        }];
+    }
     if (self.audioOnly) { [self next]; return; }
     DKMediaLibraryAuthorize(^(BOOL granted) {
         dispatch_async(dispatch_get_main_queue(), ^{

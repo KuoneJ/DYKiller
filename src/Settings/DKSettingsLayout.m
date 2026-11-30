@@ -488,6 +488,8 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"互动按钮栏", @[
             DKRow(DKKeyMediaSaveDownloadButton, @"ic_boxarrowdown_outlined_20"),
             DKRow(DKKeyMediaSaveDownloadButtonDraggable, @"ic_switch_outlined"),
+            DKRow(DKKeyMediaSaveDownloadButtonHideLabel, @"ic_text_outlined_20"),
+            DKRow(DKKeyMediaSaveHideProgress, @"ic_boxarrowdown_outlined_20"),
         ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyMediaSaveComment, @"ic_comment_outlined_20"),

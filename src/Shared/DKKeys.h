@@ -444,6 +444,8 @@ static NSString *const DKKeyMediaSaveMusic         = @"DYKillerMediaSaveMusic";
 static NSString *const DKKeyMediaSaveDownloadButton = @"DYKillerMediaSaveDownloadButton";
 static NSString *const DKKeyMediaSaveDownloadButtonDraggable = @"DYKillerMediaSaveDownloadButtonDraggable";
 static NSString *const DKKeyMediaSaveDownloadButtonOffsetX = @"DYKillerMediaSaveDownloadButtonOffsetX";
+static NSString *const DKKeyMediaSaveDownloadButtonHideLabel = @"DYKillerMediaSaveDownloadButtonHideLabel";
+static NSString *const DKKeyMediaSaveHideProgress = @"DYKillerMediaSaveHideProgress";
 // 评论长按「保存到相册」改由插件保存图片、实况与视频评论。
 static NSString *const DKKeyMediaSaveComment       = @"DYKillerMediaSaveComment";
 // 评论表情：长按菜单与单击后的表情页增加「保存表情包」。

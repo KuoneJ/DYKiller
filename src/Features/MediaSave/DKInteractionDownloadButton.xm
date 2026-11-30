@@ -61,6 +61,9 @@ static void DKDownloadApplyOffset(UIButton *button, CGFloat offset);
 // 拖动下载按钮用的关联对象键。
 static char kDKDownloadPanKey;
 static char kDKDownloadDragStartKey;
+// 「下载」文字与图标顶部约束：隐藏文字时把图标在行里居中。
+static char kDKDownloadLabelKey;
+static char kDKDownloadTopKey;
 // 左右拖动范围（pt）：向左最多 60，向右最多 10，避免把按钮拖出屏幕。
 static const CGFloat kDKDownloadDragMinX = -60.0;
 static const CGFloat kDKDownloadDragMaxX = 10.0;
@@ -190,9 +193,13 @@ static UIView *DKDownloadBuildRow(void) {
     label.textAlignment = NSTextAlignmentCenter;
     [row addSubview:label];
 
+    NSLayoutConstraint *top = [button.topAnchor constraintEqualToAnchor:row.topAnchor];
+    // 文字与图标顶部约束记在按钮上，隐藏文字时把图标在行里居中（行高 64，图标 44，居中顶部留 10）。
+    objc_setAssociatedObject(button, &kDKDownloadLabelKey, label, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(button, &kDKDownloadTopKey, top, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [NSLayoutConstraint activateConstraints:@[
         [row.heightAnchor constraintEqualToConstant:kDKDownloadRowHeight],
-        [button.topAnchor constraintEqualToAnchor:row.topAnchor],
+        top,
         [button.centerXAnchor constraintEqualToAnchor:row.centerXAnchor],
         [button.widthAnchor constraintEqualToConstant:kDKDownloadIconSize],
         [button.heightAnchor constraintEqualToConstant:kDKDownloadIconSize],
@@ -200,6 +207,16 @@ static UIView *DKDownloadBuildRow(void) {
         [label.centerXAnchor constraintEqualToAnchor:row.centerXAnchor],
     ]];
     return row;
+}
+
+// 「下载」二字显隐：打开「隐藏下载文字」时只留图标，图标在行里居中；否则图标在上、文字在下。
+static void DKDownloadApplyLabelVisibility(UIButton *button) {
+    if (!button) return;
+    UILabel *label = objc_getAssociatedObject(button, &kDKDownloadLabelKey);
+    NSLayoutConstraint *top = objc_getAssociatedObject(button, &kDKDownloadTopKey);
+    BOOL hide = DKPrefBool(DKKeyMediaSaveDownloadButtonHideLabel);
+    if (label) label.hidden = hide;
+    if (top) top.constant = hide ? (kDKDownloadRowHeight - kDKDownloadIconSize) / 2.0 : 0;
 }
 
 static void DKDownloadCollectButtons(UIView *root, NSMutableArray<UIButton *> *result) {
@@ -247,6 +264,7 @@ void DKInteractionDownloadButtonApplyStack(AWEElementStackView *stack) {
         if (@available(iOS 26.0, *)) DKInteractionApplyGlassForCustomButton(button, button.imageView);
         DKDownloadUpdatePanGesture(button);
         DKDownloadApplyOffset(button, DKDownloadOffsetX());
+        DKDownloadApplyLabelVisibility(button);
     }
 }
 
@@ -342,6 +360,10 @@ static void DKDownloadTriggerLike(AWEFeedVideoButton *button, UIView *view) {
     DKSettingsRegister(DKKeyMediaSaveDownloadButtonDraggable, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyMediaSaveDownloadButtonDraggable, @"拖动下载按钮",
                             @"打开后可以左右拖动下载按钮，调到和原生按钮对齐的位置；松手就记住，下次还在这。");
+    });
+    DKSettingsRegister(DKKeyMediaSaveDownloadButtonHideLabel, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyMediaSaveDownloadButtonHideLabel, @"隐藏下载文字",
+                            @"隐藏下载按钮下方的「下载」二字，只留图标；图标会在行里居中。");
     });
 
     // 下载按钮行由 DKInteractionAppearanceApplyStack 直接调用，随编译进包，无需方法挂钩。
