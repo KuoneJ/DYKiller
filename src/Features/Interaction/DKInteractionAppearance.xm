@@ -5,8 +5,12 @@
 #import "DKAdjustRange.h"
 #import "DKGlassFlexView.h"
 #import "DKGlassGuard.h"
+#import "DKInteractionDislikeButton.h"
 #import "DKInteractionDownloadButton.h"
+#import "DKInteractionIconRules.h"
+#import "DKInteractionLiquidFollowButton.h"
 #import "DKKeys.h"
+#import "DKLikeAutoSave.h"
 #import "DKProgressTime.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
@@ -391,6 +395,15 @@ void DKInteractionAppearanceApplyStack(AWEElementStackView *stack) {
     // 下载按钮行：跟随互动按钮的缩放与玻璃左移，插在分享行之后。
     DKInteractionDownloadButtonApplyStack(stack);
 
+    // 不感兴趣按钮行：插在分享行之后。
+    DKInteractionDislikeButtonApplyStack(stack);
+
+    // 点赞自动保存：观察当前作品模型的 digged（新视频出现会重新布局）。
+    DKLikeAutoSaveTrackView(stack);
+
+    // 液态关注按钮：单独的椭圆形液态按钮，原生关注不动。
+    DKInteractionLiquidFollowButtonApplyStack(stack);
+
     // 每行按所含元素的比例贴右缘缩放，最底行以内容底边为锚，内容底边与进度条的间距保持 100% 时的值。
     DKAdjustStackRows(stack, DKStackEdgeRight,
                       ^CGFloat(UIView *row) { return DKInteractionRowScale(row); },
@@ -409,14 +422,32 @@ BOOL DKInteractionRowRemoved(UIView *row) {
     BOOL buttons = DKPrefDisplayMode(DKKeyInteractionDisplay) == DKDisplayModeRemove;
     BOOL avatar = DKPrefDisplayMode(DKKeyAvatarDisplay) == DKDisplayModeRemove;
     BOOL music = DKPrefDisplayMode(DKKeyMusicDisplay) == DKDisplayModeRemove;
-    if (!buttons && !avatar && !music) return NO;
+    // 单独隐藏：点赞 / 评论 / 收藏 / 分享各一个开关，开 = 移除该按钮的行。
+    BOOL hideLike = DKPrefBool(DKKeyInteractionHideLike);
+    BOOL hideComment = DKPrefBool(DKKeyInteractionHideComment);
+    BOOL hideFavorite = DKPrefBool(DKKeyInteractionHideFavorite);
+    BOOL hideShare = DKPrefBool(DKKeyInteractionHideShare);
+    if (!buttons && !avatar && !music && !hideLike && !hideComment && !hideFavorite && !hideShare) return NO;
 
     Class stackClass = NSClassFromString(@"AWEElementStackView");
     UIView *stack = row.superview;
     if (!stackClass || ![stack isKindOfClass:stackClass] || !DKInteractionIsRightStack((AWEElementStackView *)stack)) return NO;
     if (buttons && DKInteractionContainsClass(row, @"AWEFeedVideoButton")) return YES;
     if (avatar && DKInteractionContainsClass(row, @"AWEPlayInteractionUserProfileContainerView")) return YES;
-    return music && DKInteractionContainsClass(row, @"AWEMusicCoverButton");
+    if (music && DKInteractionContainsClass(row, @"AWEMusicCoverButton")) return YES;
+    // 单独隐藏：按行里按钮的槽位（点赞 / 评论 / 收藏 / 分享）判定。
+    if (hideLike || hideComment || hideFavorite || hideShare) {
+        NSMutableArray<UIView *> *buttonsInRow = [NSMutableArray array];
+        DKInteractionCollectViews(row, @"AWEFeedVideoButton", buttonsInRow);
+        for (UIView *button in buttonsInRow) {
+            DKInteractionIconSlot slot = DKInteractionIconSlotForName(DKMediaValue(button, @"imageNameString"));
+            if (hideLike && (slot == DKInteractionIconLikeBefore || slot == DKInteractionIconLikeAfter)) return YES;
+            if (hideComment && slot == DKInteractionIconComment) return YES;
+            if (hideFavorite && (slot == DKInteractionIconFavoriteBefore || slot == DKInteractionIconFavoriteAfter)) return YES;
+            if (hideShare && slot == DKInteractionIconShare) return YES;
+        }
+    }
+    return NO;
 }
 
 #pragma mark - 命中让位

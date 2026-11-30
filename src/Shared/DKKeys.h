@@ -132,12 +132,22 @@ static NSString *const DKKeyMusicScale             = @"DYKillerMusicScale";
 static NSString *const DKKeyInteractionDisplay    = @"DYKillerInteractionDisplay";
 static NSString *const DKKeyAvatarDisplay         = @"DYKillerAvatarDisplay";
 static NSString *const DKKeyMusicDisplay          = @"DYKillerMusicDisplay";
+// 单独隐藏每个互动按钮：开 = 移除该按钮（占位与点击一并取消，右侧栏收拢）。
+static NSString *const DKKeyInteractionHideLike    = @"DYKillerInteractionHideLike";
+static NSString *const DKKeyInteractionHideComment = @"DYKillerInteractionHideComment";
+static NSString *const DKKeyInteractionHideFavorite = @"DYKillerInteractionHideFavorite";
+static NSString *const DKKeyInteractionHideShare   = @"DYKillerInteractionHideShare";
 // 头像下方关注入口：0 显示 / 1 隐藏（仍可点击）/ 2 移除（与已关注作者时一致）。
 static NSString *const DKKeyFollowButtonDisplay   = @"DYKillerFollowButtonDisplayMode";
 // 互动区域上移：0–100 pt，默认 0（抖音原位）；头像、互动按钮、音乐整体上移。
 static NSString *const DKKeyInteractionOffset     = @"DYKillerInteractionOffset";
 // 互动按钮液态玻璃：材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyInteractionGlass      = @"DYKillerInteractionGlass";
+// 单独的液态关注按钮：开 = 显示；圆角 0–18 pt（默认 18，全圆 pill）；位置相对头像中心保存。
+static NSString *const DKKeyInteractionLiquidFollow = @"DYKillerInteractionLiquidFollow";
+static NSString *const DKKeyInteractionLiquidFollowCornerRadius = @"DYKillerInteractionLiquidFollowCornerRadius";
+static NSString *const DKKeyInteractionLiquidFollowOffsetX = @"DYKillerInteractionLiquidFollowOffsetX";
+static NSString *const DKKeyInteractionLiquidFollowOffsetY = @"DYKillerInteractionLiquidFollowOffsetY";
 static NSString *const DKKeyInteractionGlassClear = @"DYKillerInteractionGlassClear";
 
 #pragma mark - 功能组：昵称文案
@@ -446,6 +456,11 @@ static NSString *const DKKeyMediaSaveDownloadButtonDraggable = @"DYKillerMediaSa
 static NSString *const DKKeyMediaSaveDownloadButtonOffsetX = @"DYKillerMediaSaveDownloadButtonOffsetX";
 static NSString *const DKKeyMediaSaveDownloadButtonHideLabel = @"DYKillerMediaSaveDownloadButtonHideLabel";
 static NSString *const DKKeyMediaSaveHideProgress = @"DYKillerMediaSaveHideProgress";
+// 不感兴趣按钮：开 = 在互动栏加一个「不感兴趣」按钮；文字可单独隐藏。
+static NSString *const DKKeyMediaSaveDislikeButton = @"DYKillerMediaSaveDislikeButton";
+static NSString *const DKKeyMediaSaveDislikeButtonHideLabel = @"DYKillerMediaSaveDislikeButtonHideLabel";
+// 点赞自动保存：原生点赞把视频标为已赞后自动保存（KVO 观察模型 digged 翻转）。
+static NSString *const DKKeyMediaSaveLikeAutoSave = @"DYKillerMediaSaveLikeAutoSave";
 // 评论长按「保存到相册」改由插件保存图片、实况与视频评论。
 static NSString *const DKKeyMediaSaveComment       = @"DYKillerMediaSaveComment";
 // 评论表情：长按菜单与单击后的表情页增加「保存表情包」。

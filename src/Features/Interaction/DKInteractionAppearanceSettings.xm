@@ -75,6 +75,20 @@ static AWESettingItemModel *DKInteractionDisplayItem(NSString *key, NSString *ti
                                         @"默认显示；隐藏只隐藏按钮内容，原位置仍可点击；移除同时取消按钮占位与点击，右侧栏其余元素按抖音原生排布收拢。");
     });
 
+    // 单独隐藏每个互动按钮：开 = 移除该按钮（占位与点击一并取消，右侧栏收拢）。
+    DKSettingsRegister(DKKeyInteractionHideLike, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyInteractionHideLike, @"隐藏点赞", @"移除右侧栏的点赞按钮，其余按钮收拢。");
+    });
+    DKSettingsRegister(DKKeyInteractionHideComment, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyInteractionHideComment, @"隐藏评论", @"移除右侧栏的评论按钮，其余按钮收拢。");
+    });
+    DKSettingsRegister(DKKeyInteractionHideFavorite, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyInteractionHideFavorite, @"隐藏收藏", @"移除右侧栏的收藏按钮，其余按钮收拢。");
+    });
+    DKSettingsRegister(DKKeyInteractionHideShare, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyInteractionHideShare, @"隐藏分享", @"移除右侧栏的分享按钮，其余按钮收拢。");
+    });
+
     DKSettingsRegister(DKKeyInteractionGlass, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeGlassChoice(DKKeyInteractionGlass, DKKeyInteractionGlassClear,
                                                       @"互动液态玻璃", ^{
