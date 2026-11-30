@@ -57,7 +57,8 @@ static BOOL DKLiquidFollowTriggerNative(UIView *stack) {
     __block BOOL triggered = NO;
     NSMutableArray<UIView *> *containers = [NSMutableArray array];
     // 在栈里找头像容器。
-    void (^collect)(UIView *) = ^(UIView *root) {
+    __block void (^collect)(UIView *);
+    collect = ^(UIView *root) {
         if (!root) return;
         if ([root isKindOfClass:NSClassFromString(@"AWEPlayInteractionUserProfileContainerView")]) [containers addObject:root];
         for (UIView *subview in root.subviews) collect(subview);
@@ -65,7 +66,8 @@ static BOOL DKLiquidFollowTriggerNative(UIView *stack) {
     collect(stack);
     for (UIView *container in containers) {
         NSMutableArray<UIView *> *prompts = [NSMutableArray array];
-        void (^collectPrompt)(UIView *) = ^(UIView *root) {
+        __block void (^collectPrompt)(UIView *);
+        collectPrompt = ^(UIView *root) {
             if (!root) return;
             if ([root isKindOfClass:NSClassFromString(@"AWEPlayInteractionFollowPromptView")]) [prompts addObject:root];
             for (UIView *subview in root.subviews) collectPrompt(subview);
@@ -73,7 +75,8 @@ static BOOL DKLiquidFollowTriggerNative(UIView *stack) {
         collectPrompt(container);
         for (UIView *prompt in prompts) {
             NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
-            void (^collectButton)(UIView *) = ^(UIView *root) {
+            __block void (^collectButton)(UIView *);
+            collectButton = ^(UIView *root) {
                 if (!root) return;
                 if ([root isKindOfClass:UIButton.class]) [buttons addObject:(UIButton *)root];
                 for (UIView *subview in root.subviews) collectButton(subview);
@@ -115,6 +118,9 @@ static BOOL DKLiquidFollowTriggerNative(UIView *stack) {
 }
 
 #pragma mark - 按钮
+
+// 前置声明：按钮位置刷新函数在 DKLiquidFollowTarget 的实现里被调用，定义在后。
+static void DKInteractionLiquidFollowButtonRefreshPosition(UIButton *button);
 
 @interface DKLiquidFollowTarget : NSObject
 - (void)liquidFollowTapped:(UIButton *)sender;
@@ -187,8 +193,9 @@ static void DKInteractionLiquidFollowButtonRefreshPosition(UIButton *button) {
         AWEElementStackView *stack = (AWEElementStackView *)subview;
         if (!DKInteractionIsRightStack(stack)) continue;
         for (UIView *row in stack.arrangedSubviews) {
-            BOOL isAvatar = NO;
-            void (^check)(UIView *) = ^(UIView *root) {
+            __block BOOL isAvatar = NO;
+            __block void (^check)(UIView *);
+            check = ^(UIView *root) {
                 if (!root || isAvatar) return;
                 if ([root isKindOfClass:NSClassFromString(@"AWEPlayInteractionUserProfileContainerView")]) isAvatar = YES;
                 for (UIView *s in root.subviews) check(s);
