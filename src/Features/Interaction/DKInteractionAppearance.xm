@@ -8,7 +8,6 @@
 #import "DKInteractionDislikeButton.h"
 #import "DKInteractionDownloadButton.h"
 #import "DKInteractionIconRules.h"
-#import "DKInteractionLiquidFollowButton.h"
 #import "DKKeys.h"
 #import "DKLikeAutoSave.h"
 #import "DKMediaResolver.h"
@@ -401,9 +400,6 @@ void DKInteractionAppearanceApplyStack(AWEElementStackView *stack) {
 
     // 点赞自动保存：观察当前作品模型的 digged（新视频出现会重新布局）。
     DKLikeAutoSaveTrackView(stack);
-
-    // 液态关注按钮：单独的椭圆形液态按钮，原生关注不动。
-    DKInteractionLiquidFollowButtonApplyStack(stack);
 
     // 每行按所含元素的比例贴右缘缩放，最底行以内容底边为锚，内容底边与进度条的间距保持 100% 时的值。
     DKAdjustStackRows(stack, DKStackEdgeRight,

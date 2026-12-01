@@ -3,6 +3,16 @@
 // 动作来自长按菜单的数据：菜单打开时收录 identifier 为 dislike 的项，
 // 按作品 itemID 存下它的 action；点按钮时按当前视频的 itemID 取出并触发。
 // 没收录过（该视频没打开过长按菜单）时提示先长按一次。
+//
+// 0.7.14 修了两处：
+//  (1) 点击无效：只钩旧面板 AWELongPressPanelTableViewController 的 setDataArray:
+//      不够——新版抖音长按出来的是现代面板 AWEModernLongPressPanelTableViewController，
+//      旧钩子根本收不到。所以两边都收：旧面板继续钩 setDataArray:，
+//      现代面板钩 viewDidAppear:（这时 dataArray 肯定已设好），
+//      旧面板也补一个 viewDidAppear: 兜底。
+//      触发时优先走原生入口 [panel executeActionForViewModel:item]（行点击同款，
+//      执行 action 并埋点），走不通才直接调 action 块。
+//  (2) 拖动换位置：和下载按钮一样，长按拖动可左右移动（开关 + 偏移记忆）。
 
 #import "DKInteractionDislikeButton.h"
 #import "DouyinHeaders.h"
@@ -19,17 +29,34 @@
 // 行高与原生按钮行一致（图标 44 + 间距 4 + 文字 16）。
 static const CGFloat kDKDislikeRowHeight = 64.0;
 static const CGFloat kDKDislikeIconSize = 44.0;
+// 左右拖动范围（pt）：向左最多 60，向右最多 10，避免把按钮拖出屏幕。
+static const CGFloat kDKDislikeDragMinX = -60.0;
+static const CGFloat kDKDislikeDragMaxX = 10.0;
 
-// 收录的「不感兴趣」动作：itemID -> @{ @"action": block, @"item": viewModel }。
+// 收录的「不感兴趣」动作：itemID -> @{ @"action": block, @"item": viewModel, @"panel": 面板控制器 }。
 static NSMutableDictionary<NSString *, NSDictionary *> *gDKDislikeActions;
 
 // 按钮文字与图标顶部约束：隐藏文字时把图标在行里居中。
 static char kDKDislikeLabelKey;
 static char kDKDislikeTopKey;
+// 拖动用的关联对象键。
+static char kDKDislikePanKey;
+static char kDKDislikeDragStartKey;
+
+// 拖动偏移（pt，正数向右），存在偏好里；默认 0。
+static CGFloat DKDislikeOffsetX(void) {
+    return (CGFloat)[NSUserDefaults.standardUserDefaults doubleForKey:DKKeyMediaSaveDislikeButtonOffsetX];
+}
+static void DKDislikeSetOffsetX(CGFloat offset) {
+    [NSUserDefaults.standardUserDefaults setDouble:offset forKey:DKKeyMediaSaveDislikeButtonOffsetX];
+}
+
+// 前向声明：拖动手势里用到，定义在后面。
+static void DKDislikeApplyOffset(UIButton *button, CGFloat offset);
 
 #pragma mark - 收录长按菜单的「不感兴趣」动作
 
-static void DKDislikeCaptureFromGroups(NSArray *groups) {
+static void DKDislikeCaptureFromGroups(NSArray *groups, id panel) {
     if (![groups isKindOfClass:NSArray.class]) return;
     for (id group in groups) {
         id items = [group respondsToSelector:@selector(groupArr)] ? [group groupArr] : nil;
@@ -44,16 +71,35 @@ static void DKDislikeCaptureFromGroups(NSArray *groups) {
             if (![itemID isKindOfClass:NSString.class] || ![itemID length]) continue;
             if (!action) continue;
             if (!gDKDislikeActions) gDKDislikeActions = [NSMutableDictionary dictionary];
-            gDKDislikeActions[itemID] = @{ @"action": action, @"item": item };
+            NSMutableDictionary *entry = [@{ @"action": action, @"item": item } mutableCopy];
+            if (panel) entry[@"panel"] = panel;
+            gDKDislikeActions[itemID] = entry;
         }
     }
 }
 
+// 旧面板：数据进来时收录。
 %hook AWELongPressPanelTableViewController
 
 - (void)setDataArray:(NSArray *)dataArray {
-    DKDislikeCaptureFromGroups(dataArray);
+    DKDislikeCaptureFromGroups(dataArray, self);
     %orig(dataArray);
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig(animated);
+    DKDislikeCaptureFromGroups([self dataArray], self);
+}
+
+%end
+
+// 现代面板：头文件里只有 dataArray 的 getter，没有 setDataArray: 的声明，
+// 出现时再从 dataArray 里收录（这时数据肯定已设好）。
+%hook AWEModernLongPressPanelTableViewController
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig(animated);
+    DKDislikeCaptureFromGroups([self dataArray], self);
 }
 
 %end
@@ -78,6 +124,7 @@ static NSString *DKDislikeItemIDForView(UIView *view) {
 
 @interface DKDislikeButtonTarget : NSObject
 - (void)dislikeButtonTapped:(UIButton *)sender;
+- (void)dislikeButtonPanned:(UIPanGestureRecognizer *)pan;
 @end
 
 @implementation DKDislikeButtonTarget
@@ -86,19 +133,53 @@ static NSString *DKDislikeItemIDForView(UIView *view) {
     NSDictionary *entry = itemID ? gDKDislikeActions[itemID] : nil;
     id action = entry[@"action"];
     id item = entry[@"item"];
+    id panel = entry[@"panel"];
     if (action) {
-        // 动作块签名不固定：带一个参数调（viewModel）最稳——
+        // 优先走原生入口（和点菜单里那行同一条路：执行 action 并埋点）。
+        if (panel && [panel respondsToSelector:@selector(executeActionForViewModel:)]) {
+            @try {
+                [panel executeActionForViewModel:item];
+            } @catch (__unused NSException *e) {
+                DKMediaSaveNote(@"[不感兴趣] 触发失败");
+                return;
+            }
+            DKMediaSaveNote(@"[不感兴趣] 已标记");
+            return;
+        }
+        // 面板不在了才直接调 action 块。签名不固定：带一个参数调（viewModel）最稳——
         // 不带参数的块多一个参数无害，带参数的块拿到 viewModel 正好。
         typedef void (^DKDislikeActionBlock)(id);
         @try {
             ((DKDislikeActionBlock)action)(item);
         } @catch (__unused NSException *e) {
             DKMediaSaveNote(@"[不感兴趣] 触发失败");
+            return;
         }
         DKMediaSaveNote(@"[不感兴趣] 已标记");
         return;
     }
     DKMediaSaveNote(@"[不感兴趣] 请先长按视频打开菜单一次，再点此按钮");
+}
+
+// 左右拖动不感兴趣按钮：按钮和文字一起平移，松手就把偏移记下来，下次还在这。
+// 拖动时手势会取消点击，所以拖完不会误触发；只点不拖时手势不认，点击正常。
+- (void)dislikeButtonPanned:(UIPanGestureRecognizer *)pan {
+    UIButton *button = (UIButton *)pan.view;
+    if (!button) return;
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        objc_setAssociatedObject(button, &kDKDislikeDragStartKey, @(DKDislikeOffsetX()),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSNumber *startNumber = objc_getAssociatedObject(button, &kDKDislikeDragStartKey);
+    CGFloat start = startNumber ? startNumber.doubleValue : 0;
+    CGPoint translation = [pan translationInView:button.superview];
+    CGFloat offset = MAX(kDKDislikeDragMinX, MIN(kDKDislikeDragMaxX, start + translation.x));
+    DKDislikeApplyOffset(button, offset);
+    DKDislikeSetOffsetX(offset);
+    if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled
+        || pan.state == UIGestureRecognizerStateFailed) {
+        objc_setAssociatedObject(button, &kDKDislikeDragStartKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 @end
 
@@ -121,6 +202,38 @@ static UIButton *DKDislikeButtonInRow(UIView *row) {
         if ([subview isKindOfClass:UIButton.class]) return (UIButton *)subview;
     }
     return nil;
+}
+
+static UILabel *DKDislikeLabelInRow(UIView *row) {
+    for (UIView *subview in row.subviews) {
+        if ([subview isKindOfClass:UILabel.class]) return (UILabel *)subview;
+    }
+    return nil;
+}
+
+// 按钮和「不感兴趣」文字一起左右平移 offset；玻璃圆盘是按钮的子视图，跟着按钮一起动。
+static void DKDislikeApplyOffset(UIButton *button, CGFloat offset) {
+    if (!button) return;
+    button.transform = CGAffineTransformMakeTranslation(offset, 0);
+    UILabel *label = DKDislikeLabelInRow(button.superview);
+    if (label) label.transform = CGAffineTransformMakeTranslation(offset, 0);
+}
+
+// 开关开着时给不感兴趣按钮挂上拖动手势，关掉时摘掉；布局每次都调，开关随时生效。
+static void DKDislikeUpdatePanGesture(UIButton *button) {
+    if (!button) return;
+    UIPanGestureRecognizer *pan = objc_getAssociatedObject(button, &kDKDislikePanKey);
+    if (DKPrefBool(DKKeyMediaSaveDislikeButtonDraggable)) {
+        if (!pan) {
+            pan = [[UIPanGestureRecognizer alloc] initWithTarget:DKDislikeTarget()
+                                                          action:@selector(dislikeButtonPanned:)];
+            [button addGestureRecognizer:pan];
+            objc_setAssociatedObject(button, &kDKDislikePanKey, pan, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    } else if (pan) {
+        [button removeGestureRecognizer:pan];
+        objc_setAssociatedObject(button, &kDKDislikePanKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 
 static void DKDislikeCollectButtons(UIView *root, NSMutableArray<UIButton *> *result) {
@@ -215,6 +328,8 @@ void DKInteractionDislikeButtonApplyStack(AWEElementStackView *stack) {
     if (button) {
         if (@available(iOS 26.0, *)) DKInteractionApplyGlassForCustomButton(button, button.imageView);
         DKDislikeApplyLabelVisibility(button);
+        DKDislikeUpdatePanGesture(button);
+        DKDislikeApplyOffset(button, DKDislikeOffsetX());
     }
 }
 
@@ -226,5 +341,9 @@ void DKInteractionDislikeButtonApplyStack(AWEElementStackView *stack) {
     DKSettingsRegister(DKKeyMediaSaveDislikeButtonHideLabel, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyMediaSaveDislikeButtonHideLabel, @"隐藏不感兴趣文字",
                             @"隐藏「不感兴趣」按钮下方的文字，只留图标；图标会在行里居中。");
+    });
+    DKSettingsRegister(DKKeyMediaSaveDislikeButtonDraggable, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyMediaSaveDislikeButtonDraggable, @"拖动不感兴趣按钮",
+                            @"打开后长按「不感兴趣」按钮可左右拖动换位置，松手自动记住，下次还在这。");
     });
 }

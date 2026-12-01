@@ -35,8 +35,26 @@
 
 %end
 
-// 搜同款：头文件里没有对应的类/入口（只有「拍同款」，是另一功能），
-// 用文字匹配兜底——标题为「搜同款」的按钮出现时直接藏掉。
+// 搜同款：头文件里没有对应的类/入口（只有「拍同款」，是另一功能）。
+// 0.7.13 只在 UIButton 的 didMoveToSuperview/layoutSubviews 里按标题匹配，
+// 实测没藏掉——这东西不一定是 UIButton，标题也可能在布局之后才设。
+// 0.7.14 改成三路兜底：
+//  (1) UIButton：标题匹配 + setTitle:forState: 拦截（标题任何时候被设上都藏）；
+//  (2) UILabel：文字匹配 + setText: 拦截，文字本身先藏，
+//      再把它的父视图也藏了（父视图是那张小卡片时才藏：宽 <= 300、高 <= 80，
+//      避免误伤到整个视频页）；
+//  (3) 两处都只在文字恰好等于「搜同款」时动手，不碰别的文案。
+
+static void DKHideSearchSameStyleCardForLabel(UILabel *label) {
+    if (!label) return;
+    if (![label.text isEqualToString:@"搜同款"]) return;
+    label.hidden = YES;
+    UIView *card = label.superview;
+    if (card && card.bounds.size.width <= 300 && card.bounds.size.height <= 80) {
+        card.hidden = YES;
+    }
+}
+
 %hook UIButton
 
 - (void)didMoveToSuperview {
@@ -47,6 +65,30 @@
 - (void)layoutSubviews {
     %orig;
     if ([self.titleLabel.text isEqualToString:@"搜同款"]) self.hidden = YES;
+}
+
+- (void)setTitle:(NSString *)title forState:(UIControlState)state {
+    %orig(title, state);
+    if ([title isEqualToString:@"搜同款"]) self.hidden = YES;
+}
+
+%end
+
+%hook UILabel
+
+- (void)didMoveToSuperview {
+    %orig;
+    DKHideSearchSameStyleCardForLabel(self);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    DKHideSearchSameStyleCardForLabel(self);
+}
+
+- (void)setText:(NSString *)text {
+    %orig(text);
+    DKHideSearchSameStyleCardForLabel(self);
 }
 
 %end

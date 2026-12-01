@@ -327,8 +327,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                 ]),
                 DKSection(@"液态玻璃", @[
                     DKRow(DKKeyInteractionGlass, @"ic_module_outlined_20"),
-                    DKRow(DKKeyInteractionLiquidFollow, @"ic_userplus_outlined_20"),
-                    DKRow(DKKeyInteractionLiquidFollowCornerRadius, @"ic_module_outlined_20"),
                 ]),
             ]),
             DKPage(@"互动按钮更换图标", @"ic_module_outlined_20", @[
