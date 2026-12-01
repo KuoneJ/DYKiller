@@ -11,6 +11,7 @@
 #import "DKInteractionLiquidFollowButton.h"
 #import "DKKeys.h"
 #import "DKLikeAutoSave.h"
+#import "DKMediaResolver.h"
 #import "DKProgressTime.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
