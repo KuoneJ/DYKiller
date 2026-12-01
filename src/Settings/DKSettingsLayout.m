@@ -496,8 +496,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyMediaSaveDownloadButtonDraggable, @"ic_switch_outlined"),
             DKRow(DKKeyMediaSaveDownloadButtonHideLabel, @"ic_text_outlined_20"),
             DKRow(DKKeyMediaSaveHideProgress, @"ic_boxarrowdown_outlined_20"),
-            DKRow(DKKeyMediaSaveDislikeButton, @"ic_thumbsdown_outlined_20"),
-            DKRow(DKKeyMediaSaveDislikeButtonHideLabel, @"ic_text_outlined_20"),
             DKRow(DKKeyMediaSaveLikeAutoSave, @"ic_thumbsup_outlined_20"),
         ]),
         DKSection(@"评论区", @[

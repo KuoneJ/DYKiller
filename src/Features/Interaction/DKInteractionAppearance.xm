@@ -5,7 +5,6 @@
 #import "DKAdjustRange.h"
 #import "DKGlassFlexView.h"
 #import "DKGlassGuard.h"
-#import "DKInteractionDislikeButton.h"
 #import "DKInteractionDownloadButton.h"
 #import "DKInteractionIconRules.h"
 #import "DKKeys.h"
@@ -394,9 +393,6 @@ void DKInteractionAppearanceApplyStack(AWEElementStackView *stack) {
 
     // 下载按钮行：跟随互动按钮的缩放与玻璃左移，插在分享行之后。
     DKInteractionDownloadButtonApplyStack(stack);
-
-    // 不感兴趣按钮行：插在分享行之后。
-    DKInteractionDislikeButtonApplyStack(stack);
 
     // 点赞自动保存：观察当前作品模型的 digged（新视频出现会重新布局）。
     DKLikeAutoSaveTrackView(stack);

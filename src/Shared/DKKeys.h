@@ -451,11 +451,6 @@ static NSString *const DKKeyMediaSaveDownloadButtonDraggable = @"DYKillerMediaSa
 static NSString *const DKKeyMediaSaveDownloadButtonOffsetX = @"DYKillerMediaSaveDownloadButtonOffsetX";
 static NSString *const DKKeyMediaSaveDownloadButtonHideLabel = @"DYKillerMediaSaveDownloadButtonHideLabel";
 static NSString *const DKKeyMediaSaveHideProgress = @"DYKillerMediaSaveHideProgress";
-// 不感兴趣按钮：开 = 在互动栏加一个「不感兴趣」按钮；文字可单独隐藏；可拖动换位置。
-static NSString *const DKKeyMediaSaveDislikeButton = @"DYKillerMediaSaveDislikeButton";
-static NSString *const DKKeyMediaSaveDislikeButtonHideLabel = @"DYKillerMediaSaveDislikeButtonHideLabel";
-static NSString *const DKKeyMediaSaveDislikeButtonDraggable = @"DYKillerMediaSaveDislikeButtonDraggable";
-static NSString *const DKKeyMediaSaveDislikeButtonOffsetX = @"DYKillerMediaSaveDislikeButtonOffsetX";
 // 点赞自动保存：原生点赞把视频标为已赞后自动保存（KVO 观察模型 digged 翻转）。
 static NSString *const DKKeyMediaSaveLikeAutoSave = @"DYKillerMediaSaveLikeAutoSave";
 // 评论长按「保存到相册」改由插件保存图片、实况与视频评论。
