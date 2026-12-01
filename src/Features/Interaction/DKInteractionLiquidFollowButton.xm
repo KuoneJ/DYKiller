@@ -45,9 +45,6 @@ static char kDKLiquidFollowButtonKey;
 static char kDKLiquidFollowDragStartKey;   // NSValue(CGPoint) 拖拽起始触点（按钮父视图坐标）
 static char kDKLiquidFollowDragBaseKey;    // NSValue(CGPoint) 拖拽起始偏移
 static char kDKLiquidFollowGlassKey;
-static char kDKLiquidFollowDragStartKey;   // NSValue(CGPoint) 拖拽起始触点（按钮父视图坐标）
-static char kDKLiquidFollowDragBaseKey;    // NSValue(CGPoint) 拖拽起始偏移
-static char kDKLiquidFollowGlassKey;
 
 #pragma mark - 触发原生关注
 
@@ -83,9 +80,9 @@ static BOOL DKLiquidFollowTriggerNative(UIView *stack) {
             };
             collectButton(prompt);
             for (UIButton *button in buttons) {
-                NSSet *events = button.allControlEvents;
-                for (NSNumber *eventNumber in events) {
-                    UIControlEvents event = (UIControlEvents)eventNumber.unsignedIntegerValue;
+                UIControlEvents events = button.allControlEvents;
+                for (UIControlEvents bit = 1; bit != 0; bit <<= 1) {
+                    UIControlEvents event = events & bit;
                     if (!event) continue;
                     for (id target in [button actionsForTarget:nil forControlEvent:event] ?: @[]) {
                         (void)target;
