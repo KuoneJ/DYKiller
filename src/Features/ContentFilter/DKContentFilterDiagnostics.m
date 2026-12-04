@@ -54,6 +54,7 @@ id DKFilterArray(id array, id controller, DKFilterStage stage) {
     gDKFilterCounts.music += counts.music;
     gDKFilterCounts.articles += counts.articles;
     gDKFilterCounts.merchantNotes += counts.merchantNotes;
+    gDKFilterCounts.albums += counts.albums;
     gDKFilterCounts.likes += counts.likes;
     gDKFilterCounts.unknownLikes += counts.unknownLikes;
     gDKFilterCounts.unknownSource += counts.unknownSource;
@@ -104,22 +105,24 @@ NSString *DKContentFilterDiagnostics(void) {
     NSString *last = gDKFilterLastClass;
     os_unfair_lock_unlock(&gDKFilterStatsLock);
     NSMutableString *out = [NSMutableString stringWithFormat:
-        @"低赞=%@ 最低点赞=%lld 推荐直播移除=%@ 推荐音乐过滤=%@ 推荐文章过滤=%@ 商家笔记过滤=%@ 广告过滤=%@ 配置代际=%lu\n"
+        @"低赞=%@ 最低点赞=%lld 推荐直播移除=%@ 推荐音乐过滤=%@ 推荐文章过滤=%@ 商家笔记过滤=%@ 图文/照片过滤=%@ 广告过滤=%@ 配置代际=%lu\n"
         @"特殊卡片过滤类别=%@\n",
         DKFilterOnOff(config.lowLikes), config.minimumLikes, DKFilterOnOff(config.removeLive),
         DKFilterOnOff(config.removeMusic), DKFilterOnOff(config.removeArticles),
-        DKFilterOnOff(config.removeMerchantNotes), DKFilterOnOff(config.removeAds),
+        DKFilterOnOff(config.removeMerchantNotes), DKFilterOnOff(config.removeAlbums),
+        DKFilterOnOff(config.removeAds),
         (unsigned long)config.generation, DKFilterCardSwitches(config.removeCards)];
     for (NSString *name in [hooks.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         [out appendFormat:@"%@：%@ 命中=%lu\n", name, hooks[name], (unsigned long)[entries[name] unsignedIntegerValue]];
     }
-    [out appendFormat:@"各处理阶段累计输入=%lu 输出=%lu 移除低赞=%lu 直播=%lu 音乐=%lu 文章=%lu 商家笔记=%lu 广告=%lu\n"
+    [out appendFormat:@"各处理阶段累计输入=%lu 输出=%lu 移除低赞=%lu 直播=%lu 音乐=%lu 文章=%lu 商家笔记=%lu 图文/照片=%lu 广告=%lu\n"
         @"移除特殊卡片：%@\n"
         @"未知点赞保留=%lu 未知来源条目保留=%lu 来源未知批次=%lu 来源冲突批次=%lu 全空阶段=%lu\n"
         @"广告模型／显示阻断=%lu 判据位=%lu 最近入口类=%@\n",
         (unsigned long)counts.input, (unsigned long)counts.output, (unsigned long)counts.likes,
         (unsigned long)counts.live, (unsigned long)counts.music, (unsigned long)counts.articles,
-        (unsigned long)counts.merchantNotes, (unsigned long)counts.ads, DKFilterCardCounts(counts.cards),
+        (unsigned long)counts.merchantNotes, (unsigned long)counts.albums, (unsigned long)counts.ads,
+        DKFilterCardCounts(counts.cards),
         (unsigned long)counts.unknownLikes,
         (unsigned long)counts.unknownSource, (unsigned long)unknown, (unsigned long)conflicts,
         (unsigned long)empty, (unsigned long)adModels, (unsigned long)reasons, last ?: @"(无)"];

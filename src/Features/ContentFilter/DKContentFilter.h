@@ -33,6 +33,7 @@ typedef struct {
     BOOL removeMusic;
     BOOL removeArticles;
     BOOL removeMerchantNotes;
+    BOOL removeAlbums;
     NSUInteger removeCards;       // DKFilterCardBit 的组合；总开关开启时为 DKFilterCardAll
     long long minimumLikes;
     NSUInteger generation;
@@ -53,8 +54,9 @@ typedef NS_OPTIONS(NSUInteger, DKFilterStage) {
     DKFilterStageCards = 1 << 4,
     DKFilterStageArticle = 1 << 5,
     DKFilterStageMerchantNote = 1 << 6,
+    DKFilterStageAlbums = 1 << 7,
     DKFilterStageAll = DKFilterStageAds | DKFilterStageLive | DKFilterStageLikes | DKFilterStageMusic
-        | DKFilterStageCards | DKFilterStageArticle | DKFilterStageMerchantNote
+        | DKFilterStageCards | DKFilterStageArticle | DKFilterStageMerchantNote | DKFilterStageAlbums
 };
 
 typedef NS_OPTIONS(NSUInteger, DKFilterAdReason) {
@@ -72,7 +74,7 @@ typedef NS_ENUM(NSUInteger, DKFilterInsertDecision) {
 };
 
 typedef struct {
-    NSUInteger input, output, ads, live, music, articles, merchantNotes, likes, unknownLikes, unknownSource;
+    NSUInteger input, output, ads, live, music, articles, merchantNotes, albums, likes, unknownLikes, unknownSource;
     NSUInteger cards[DKFilterCardKindCount];
     DKFilterAdReason adReasons;
 } DKFilterCounts;
@@ -95,6 +97,8 @@ NSString *DKFilterCardKindKey(DKFilterCardKind kind);
 NSString *DKFilterCardKindTitle(DKFilterCardKind kind);
 NSString *DKFilterCardKindInfo(DKFilterCardKind kind);
 BOOL DKFilterIsArticle(id model);
+/// 作品是否为图文 / 照片（带图片列表的作品：多图轮播与单图）。
+BOOL DKFilterIsAlbum(id model);
 /// 作品是否为商家笔记（图文作品上的 POI 富内容卡片：店铺动态、团购笔记等）。
 BOOL DKFilterIsMerchantNote(id model);
 DKFilterInsertDecision DKFilterSpecialCardInsert(id businessID, id model, DKFilterConfig config);

@@ -6,7 +6,14 @@
 #import "DouyinHeaders.h"
 
 // 视频播放进度条：暂停时出现的那条寻址进度条，直接藏掉。
+// 只藏 didMoveToSuperview / layoutSubviews 不够：暂停、点按会让进度条状态机
+//（AWEDProgressStateChangeContainer）直接调 setHidden:NO 把它重新显示，
+// 不经过 layout。拦截 setHidden 强制 YES 才藏得住。
 %hook AWEFeedProgressSlider
+
+- (void)setHidden:(BOOL)hidden {
+    %orig(YES);
+}
 
 - (void)didMoveToSuperview {
     %orig;

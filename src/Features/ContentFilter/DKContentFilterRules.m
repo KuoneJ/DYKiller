@@ -58,6 +58,20 @@ BOOL DKFilterSpecialCard(id model, DKFilterCardKind *kind) {
     return NO;
 }
 
+// 图文 / 照片：带图片列表的作品（多图轮播与单图）。
+// 与字典判据 type==68 且 images 非空对应：图片列表非空即为图文；
+// awemeType==68 是备用信号（图片列表未取到时仍能认出图文）。
+BOOL DKFilterIsAlbum(id model) {
+    if (!DKFilterIsClass(model, @"AWEAwemeModel")) return NO;
+    id images = DKFilterObject(model, @selector(images));
+    if ([images isKindOfClass:NSArray.class] && [(NSArray *)images count] > 0) return YES;
+    @try {
+        id number = [model valueForKey:@"awemeType"];
+        if ([number isKindOfClass:NSNumber.class] && [number longLongValue] == 68) return YES;
+    } @catch (__unused NSException *exception) {}
+    return NO;
+}
+
 BOOL DKFilterIsArticle(id model) {
     return DKFilterIsClass(model, @"AWEAwemeModel") && DKFilterObject(model, @selector(articleInfo)) != nil;
 }
@@ -104,8 +118,9 @@ id DKFilterApplyArray(id array, DKFilterConfig config, DKFilterSource source,
     NSUInteger cards = (stage & DKFilterStageCards) ? config.removeCards : 0;
     BOOL article = config.removeArticles && (stage & DKFilterStageArticle);
     BOOL notes = config.removeMerchantNotes && (stage & DKFilterStageMerchantNote);
+    BOOL albums = config.removeAlbums && (stage & DKFilterStageAlbums);
     BOOL likes = config.lowLikes && config.minimumLikes > 0 && (stage & DKFilterStageLikes);
-    BOOL recommended = live || music || cards || article || notes || likes;
+    BOOL recommended = live || music || cards || article || notes || albums || likes;
     if (!ads && !recommended) { if (result) *result = counts; return array; }
 
     NSMutableIndexSet *removed = [NSMutableIndexSet indexSet];
@@ -127,6 +142,8 @@ id DKFilterApplyArray(id array, DKFilterConfig config, DKFilterSource source,
                 [removed addIndex:index]; counts.articles++;
             } else if (notes && DKFilterIsMerchantNote(model)) {
                 [removed addIndex:index]; counts.merchantNotes++;
+            } else if (albums && DKFilterIsAlbum(model)) {
+                [removed addIndex:index]; counts.albums++;
             } else if (likes && !reason) {
                 id statistics = DKFilterObject(model, @selector(statistics));
                 long long count = 0;

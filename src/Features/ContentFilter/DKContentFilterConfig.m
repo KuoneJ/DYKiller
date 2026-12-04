@@ -57,6 +57,7 @@ DKFilterConfig DKFilterCurrentConfig(void) {
         next.removeMusic = DKPrefBool(DKKeyFilterRecommendedMusic);
         next.removeArticles = DKPrefBool(DKKeyFilterRecommendedArticle);
         next.removeMerchantNotes = DKPrefBool(DKKeyFilterRecommendedMerchantNote);
+        next.removeAlbums = DKPrefBool(DKKeyFilterRemoveAlbums);
         next.removeCards = DKFilterReadCardSwitches();
         id raw = [NSUserDefaults.standardUserDefaults objectForKey:DKKeyMinimumLikes];
         DKFilterLikeCount(raw, &next.minimumLikes);

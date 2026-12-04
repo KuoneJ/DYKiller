@@ -287,6 +287,8 @@ static NSString *const DKKeyFilterRecommendedMusic = @"DYKillerFilterRecommended
 static NSString *const DKKeyFilterRecommendedArticle = @"DYKillerFilterRecommendedArticle";
 // 商家笔记：图文作品上的 POI 富内容卡片（店铺/团购笔记）。
 static NSString *const DKKeyFilterRecommendedMerchantNote = @"DYKillerFilterRecommendedMerchantNote";
+// 图文 / 照片：带图片列表的作品（多图轮播与单图）。
+static NSString *const DKKeyFilterRemoveAlbums = @"DYKillerFilterRemoveAlbums";
 // 特殊卡片：总开关开启时全部类别（含未单独分类的业务）过滤，各类别开关锁定显示为开启，存值不动。
 static NSString *const DKKeyFilterRecommendedSpecialCard = @"DYKillerFilterRecommendedSpecialCard";
 static NSString *const DKKeyFilterRecommendedHotspot = @"DYKillerFilterRecommendedHotspot";

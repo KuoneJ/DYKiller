@@ -87,6 +87,10 @@ static AWESettingItemModel *DKFilterThresholdItem(void) {
             @"过滤首页推荐中的商家笔记（带店铺与团购信息的图文卡片，如「XX店笔记」）；"
             @"从后续新载入批次生效，普通图文与带地点的视频保留。");
     });
+    DKSettingsRegister(DKKeyFilterRemoveAlbums, ^AWESettingItemModel *{
+        return DKFilterSwitch(DKKeyFilterRemoveAlbums, @"推荐过滤图文/照片",
+            @"过滤首页推荐中的图文（多图轮播）与照片（单图）作品；从后续新载入批次生效，视频保留。");
+    });
     DKSettingsRegister(DKKeyFilterRecommendedSpecialCard, ^AWESettingItemModel *{
         return DKFilterSwitch(DKKeyFilterRecommendedSpecialCard, @"推荐过滤特殊卡片",
             @"过滤首页推荐中的全部整屏卡片：下方各类卡片，以及未单独列出的同类卡片（含抖音新下发的类型）。"

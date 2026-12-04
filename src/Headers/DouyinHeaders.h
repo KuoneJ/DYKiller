@@ -1282,6 +1282,11 @@
 - (void)p_updateTabView;
 @end
 
+// 主页落点：profileLandingTab 返回进主页时落在哪一页；0 为作品。
+@interface AWEUserTabListModel : NSObject
+- (NSInteger)profileLandingTab;
+@end
+
 // 个人主页功能区（观看历史 … 全部功能）的卡片模型；cardType 120 为「全部功能」。
 @interface AWEProfileExtensionAreaCardModel : NSObject
 @property (nonatomic, assign) unsigned long long cardType;
