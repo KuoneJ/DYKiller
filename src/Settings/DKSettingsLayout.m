@@ -2,6 +2,7 @@
 
 #import "DKSettingsLayout.h"
 #import "DKKeys.h"
+#import "DKCommentHeaderCatalog.h"
 #import "DKPlaybackCatalog.h"
 
 @implementation DKSettingsRow
@@ -106,6 +107,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyPlaybackFullscreenMode, @"ic_fullscreen_outlined_16"),
                     DKRow(DKKeyPlaybackDanmakuMode, @"ic_comment_outlined_20"),
                     DKRow(DKKeyDoubleColumnRemoveCopilot, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyPlaybackRemoveTopicSticker, @"ic_tag_outlined_20"),
                 ]),
                 DKSection(@"作品详情页", @[
                     DKRow(DKKeyDetailReturnMode, @"ic_arrowleft_outlined_20"),
@@ -138,21 +140,8 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                 ]),
             ]),
             DKPage(@"评论区精简", @"ic_comment_outlined_20", @[
-                DKSection(@"评论区顶部标签", @[
-                    DKRow(DKKeyCommentRemoveAllTopTags, @"ic_eyeslash_outlined_20"),
-                    DKRow(DKKeyCommentSearchAnchorMode, @"ic_videosearch_outlined_20"),
-                    DKRow(DKKeyCommentLunaAnchorMode, @"ic_quaver_outlined_20"),
-                    DKRow(DKKeyCommentLocationMode, @"ic_location_outlined_20"),
-                    DKRow(DKKeyCommentGameAnchorMode, @"ic_tag_outlined_20"),
-                    DKRow(DKKeyCommentSeriesAnchorMode, @"ic_collection_outlined_20"),
-                    DKRow(DKKeyCommentDramaAnchorMode, @"ic_video_outlined_20"),
-                ]),
-                DKSection(@"评论区分页", @[
-                    DKRow(DKKeyCommentRemoveAllTabs, @"ic_eyeslash_outlined_20"),
-                    DKRow(DKKeyCommentAIParseMode, @"ic_magic_outlined_20"),
-                    DKRow(DKKeyCommentPlayerDiscussionMode, @"ic_bubbletwo_outlined_20"),
-                    DKRow(DKKeyCommentStoreReviewMode, @"ic_star_outlined_20"),
-                    DKRow(DKKeyCommentDramaReviewMode, @"ic_star_outlined_20"),
+                DKSection(@"评论区顶部", @[
+                    DKRow(DKKeyCommentHeaderPage, @"ic_tag_outlined_20"),
                 ]),
                 DKSection(@"评论区元素", @[
                     DKRow(DKKeyCommentReplyBottomBarMode, @"ic_comment_outlined_20"),
@@ -295,7 +284,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyDanmakuHexColor, @"ic_text_outlined_20"),
                 ]),
                 DKSectionWithFooter(@"自定义渐变", @"关闭总开关时恢复抖音原生样式；开启后六种颜色模式互斥生效。随机颜色按每条弹幕生成，不按帧闪烁。固定色的两个入口共用一个值。透明度完全继承抖音，面板只读显示。", @[
-                    DKRow(DKKeyDanmakuGradientColors, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyDanmakuGradientColors, @"ic_pluscircle_outlined_20"),
                 ]),
             ]),
             DKPage(@"互动按钮", @"ic_squaresplit_outlined_20", @[
@@ -452,7 +441,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                             DKRow(DKKeyPublishTimeHexColor, @"ic_text_outlined_20"),
                         ]),
                         DKSection(@"时间自定义渐变", @[
-                            DKRow(DKKeyPublishTimeGradientColors, @"ic_magic_outlined_20"),
+                            DKRow(DKKeyPublishTimeGradientColors, @"ic_pluscircle_outlined_20"),
                         ]),
                         DKSection(@"地区文字", @[
                             DKRow(DKKeyPublishLocationColorEnabled, @"ic_location_outlined_20"),
@@ -463,7 +452,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                             DKRow(DKKeyPublishLocationHexColor, @"ic_text_outlined_20"),
                         ]),
                         DKSectionWithFooter(@"地区自定义渐变", @"时间文字与地区文字分别保存颜色配置，互不覆盖。置灰的设置保留存值，切回对应模式后继续使用。随机颜色按作品生成，不是逐帧动画。", @[
-                            DKRow(DKKeyPublishLocationGradientColors, @"ic_magic_outlined_20"),
+                            DKRow(DKKeyPublishLocationGradientColors, @"ic_pluscircle_outlined_20"),
                         ]),
                     ]),
                 ]),
@@ -471,6 +460,25 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyGeoNamesUsername, @"ic_user_outlined_20"),
                     DKRow(DKKeyGeoNamesRegister, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyGeoNamesWebServices, @"ic_switch_outlined"),
+                ]),
+            ]),
+        ]),
+        DKSection(@"播放", @[
+            DKRow(DKKeyAutoPlay, @"ic_circlearrowpathplay_outlined_20"),
+            DKRow(DKKeyAutoPlayLiveIdle, @"ic_livephoto_outlined_20"),
+            DKRow(DKKeySpeedForce, @"ic_speed_outlined_20"),
+            DKPage(@"倍速悬浮按钮", @"ic_xspeed_outlined", @[
+                DKSection(@"悬浮按钮", @[
+                    DKRow(DKKeySpeedFloat, @"ic_speedarrow_outlined"),
+                    DKRow(DKKeySpeedFloatForce, @"ic_speed_outlined_20"),
+                ]),
+                DKSection(@"倍速档位", @[
+                    DKRow(DKKeySpeedFloatList, @"ic_pluscircle_outlined_20"),
+                ]),
+                DKSection(@"外观", @[
+                    DKRow(DKKeySpeedFloatIcon, @"ic_image_outlined_20"),
+                    DKRow(DKKeySpeedFloatScale, @"ic_zoomout_outlined_20"),
+                    DKRow(DKKeySpeedFloatAlpha, @"ic_eyeslash_outlined_20"),
                 ]),
             ]),
         ]),
@@ -678,6 +686,12 @@ NSArray<NSString *> *DKSettingsLayoutRequires(NSString *key) {
             DKKeyDanmakuFixedColor: @[ DKKeyDanmakuColorEnabled ],
             DKKeyDanmakuHexColor: @[ DKKeyDanmakuColorEnabled ],
             DKKeyDanmakuGradientColors: @[ DKKeyDanmakuColorEnabled ],
+            DKKeyAutoPlayLiveIdle: @[ DKKeyAutoPlay ],
+            DKKeySpeedFloatForce: @[ DKKeySpeedFloat ],
+            DKKeySpeedFloatList: @[ DKKeySpeedFloat ],
+            DKKeySpeedFloatIcon: @[ DKKeySpeedFloat ],
+            DKKeySpeedFloatScale: @[ DKKeySpeedFloat ],
+            DKKeySpeedFloatAlpha: @[ DKKeySpeedFloat ],
             DKKeyPublishTimeColorMode: @[ DKKeyPublishTimeColorEnabled ],
             DKKeyPublishTimeFixedColor: @[ DKKeyPublishTimeColorEnabled ],
             DKKeyPublishTimeHexColor: @[ DKKeyPublishTimeColorEnabled ],
@@ -738,10 +752,14 @@ static NSArray<DKSettingsBlocker *> *DKTitleBlockers(NSString *removalKey) {
 }
 
 NSArray<DKSettingsBlocker *> *DKSettingsLayoutBlockers(NSString *key) {
-    NSString *master = ([key hasPrefix:DKKeyPlaybackAnchorModePrefix]
-        || [DKPlaybackCatalogLegacyKeys(DKPlaybackCatalogAnchors) containsObject:key]) ? DKKeyPlaybackAllAnchorsMode
-        : ([key hasPrefix:DKKeyPlaybackBottomBarModePrefix]
-        || [DKPlaybackCatalogLegacyKeys(DKPlaybackCatalogBottomBars) containsObject:key]) ? DKKeyPlaybackAllBottomBarsMode : nil;
+    if ([DKCommentHeaderCatalogOf(DKCommentHeaderCatalogTopTags) ownsModeKey:key]) {
+        return @[ DKBlockOnShowing(DKKeyCommentRemoveAllTopTags, 2, @"已由「移除全部顶部标签」统一移除") ];
+    }
+    if ([DKCommentHeaderCatalogOf(DKCommentHeaderCatalogTabs) ownsModeKey:key]) {
+        return @[ DKBlockOnShowing(DKKeyCommentRemoveAllTabs, 2, @"已由「移除全部分页」统一移除") ];
+    }
+    NSString *master = [DKPlaybackCatalogOf(DKPlaybackCatalogAnchors) ownsModeKey:key] ? DKKeyPlaybackAllAnchorsMode
+        : [DKPlaybackCatalogOf(DKPlaybackCatalogBottomBars) ownsModeKey:key] ? DKKeyPlaybackAllBottomBarsMode : nil;
     if (master) {
         NSString *title = [master isEqualToString:DKKeyPlaybackAllAnchorsMode] ? @"全部昵称上方标签" : @"全部底栏相关";
         return @[
@@ -788,14 +806,6 @@ NSArray<DKSettingsBlocker *> *DKSettingsLayoutBlockers(NSString *key) {
             DKKeyFilterRecommendedGame, DKKeyFilterRecommendedSocial, DKKeyFilterRecommendedInterest,
             DKKeyFilterRecommendedMicroApp,
         ], 1, @"已由「推荐过滤特殊卡片」统一开启");
-        DKAddMasterBlockers(table, DKKeyCommentRemoveAllTopTags, @[
-            DKKeyCommentSearchAnchorMode, DKKeyCommentLunaAnchorMode, DKKeyCommentLocationMode,
-            DKKeyCommentGameAnchorMode, DKKeyCommentSeriesAnchorMode, DKKeyCommentDramaAnchorMode,
-        ], 2, @"已由「移除全部评论区顶部标签」统一移除");
-        DKAddMasterBlockers(table, DKKeyCommentRemoveAllTabs, @[
-            DKKeyCommentAIParseMode, DKKeyCommentPlayerDiscussionMode, DKKeyCommentStoreReviewMode,
-            DKKeyCommentDramaReviewMode,
-        ], 2, @"已由「移除全部评论区分页」统一移除");
         blockers = [table copy];
     });
     return (key ? blockers[key] : nil) ?: @[];
